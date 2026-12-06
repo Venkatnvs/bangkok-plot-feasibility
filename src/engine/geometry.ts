@@ -153,19 +153,52 @@ export function isEmpty(mp: MultiPolygon, minArea = 0.5): boolean {
   return mp.length === 0 || multiArea(mp) < minArea
 }
 
-export function union(...g: (Polygon | MultiPolygon)[]): MultiPolygon {
+type Geom = Polygon | MultiPolygon
+
+/** Round every coordinate to a grid (metres). Removes the near-coincident vertices that trip up clipping. */
+function snap<T>(g: T, step: number): T {
+  if (Array.isArray(g)) {
+    if (typeof g[0] === 'number') return g.map((v) => Math.round((v as number) / step) * step) as unknown as T
+    return g.map((x) => snap(x, step)) as unknown as T
+  }
+  return g
+}
+
+/**
+ * polygon-clipping can throw on near-degenerate input ("Unable to complete output ring").
+ * Retry on progressively coarser grids; as a last resort fall back to `fallback`.
+ */
+function robust(run: (snapStep: number) => MultiPolygon, fallback: MultiPolygon): MultiPolygon {
+  for (const step of [0, 1e-6, 1e-4, 1e-3, 1e-2]) {
+    try {
+      return normalise(run(step))
+    } catch {
+      /* try a coarser grid */
+    }
+  }
+  return fallback
+}
+
+export function union(...g: Geom[]): MultiPolygon {
   if (g.length === 0) return []
-  const [first, ...rest] = g
-  return normalise(polygonClipping.union(first, ...rest))
+  return robust(
+    (st) => {
+      const gs = st ? g.map((x) => snap(x, st)) : g
+      const [first, ...rest] = gs
+      return polygonClipping.union(first, ...rest)
+    },
+    [],
+  )
 }
 
-export function intersection(a: Polygon | MultiPolygon, b: Polygon | MultiPolygon): MultiPolygon {
-  return normalise(polygonClipping.intersection(a, b))
+export function intersection(a: Geom, b: Geom): MultiPolygon {
+  return robust((st) => (st ? polygonClipping.intersection(snap(a, st), snap(b, st)) : polygonClipping.intersection(a, b)), [])
 }
 
-export function difference(a: Polygon | MultiPolygon, ...b: (Polygon | MultiPolygon)[]): MultiPolygon {
-  if (b.length === 0) return normalise(Array.isArray(a[0][0][0]) ? (a as MultiPolygon) : [a as Polygon])
-  return normalise(polygonClipping.difference(a, ...b))
+export function difference(a: Geom, ...b: Geom[]): MultiPolygon {
+  const asMulti: MultiPolygon = Array.isArray(a[0][0][0]) ? (a as MultiPolygon) : [a as Polygon]
+  if (b.length === 0) return normalise(asMulti)
+  return robust((st) => (st ? polygonClipping.difference(snap(a, st), ...b.map((x) => snap(x, st))) : polygonClipping.difference(a, ...b)), asMulti)
 }
 
 export function ringLength(ring: Pair[]): number {

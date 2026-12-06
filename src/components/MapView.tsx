@@ -84,6 +84,7 @@ export function MapView(props: MapProps) {
             type: 'raster',
             tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
             tileSize: 256,
+            maxzoom: 19,
             attribution: '© OpenStreetMap contributors',
           },
         },

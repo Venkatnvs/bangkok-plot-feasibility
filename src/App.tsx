@@ -1,6 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { MapView } from './components/MapView'
 import { Scene3DView } from './components/Scene3DView'
+import { Building2, Check, Crosshair, Layers, LayoutGrid, Maximize2, Move, MousePointerClick, RotateCcw, Share2, CircleHelp } from 'lucide-react'
+import { Button, cx } from './components/ui'
 import { Panel, RulesDrawer } from './components/Panel'
 import { DesignDock, DesignDetail } from './components/Designs'
 import { analyze, buildRules } from './engine/analyze'
@@ -205,134 +207,177 @@ export function App() {
   const cap = an.ctx && env ? gfaCap(an.ctx, env.regime) : 0
   const hasAnswer = !!env && an.valid && env.maxFloors > 0
 
+  const base = 'overflow-hidden bg-night-800'
+  const mainPane = 'absolute inset-0 z-[1] max-lg:relative max-lg:inset-auto max-lg:h-[62vh] max-lg:rounded-2xl max-lg:order-2'
+  const insetPane =
+    'absolute right-3.5 top-[70px] z-[6] h-[216px] w-[330px] rounded-2xl border-4 border-night-900/70 ring-1 ring-mint-400/50 shadow-float max-lg:relative max-lg:right-auto max-lg:top-auto max-lg:order-7 max-lg:h-[340px] max-lg:w-full'
+  const toolBtn = (on: boolean) =>
+    cx(
+      'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition',
+      on ? 'border-mint-400/50 bg-mint-400/12 text-mint-400' : 'border-white/10 bg-white/4 text-mute hover:text-ink',
+    )
+
   return (
-    <div className={'app' + (stale ? ' stale' : '')}>
-      <div className={'stage ' + (mapMain ? 'map-main' : 'scene-main')}>
-        <div className="pane pane-3d">
-          <Scene3DView
-            site={site}
-            plot={plot}
-            valid={an.valid}
-            roadEdges={roadEdges}
-            envelope={env?.slices ?? null}
-            envFloorH={TYPES[dType].floorH}
-            showEnvelope={showEnv}
-            design={designView}
-            showSurroundings={showSurr}
-            focusKey={focusKey}
-            center={center}
-          />
-          {!site && !siteErr && <div className="loading">Loading the neighbourhood…</div>}
-          {siteErr && <div className="banner bad">{siteErr}</div>}
-        </div>
-
-        <div className="pane pane-map">
-          <MapView
-            plot={plot}
-            roadEdges={roadEdges}
-            roadWidths={roadWidths}
-            mode={mode}
-            invalid={!an.valid && plot.length >= 3}
-            stations={site?.stations ?? []}
-            focusKey={focusKey}
-            onChange={onChange}
-            onInsert={onInsert}
-            onRemove={onRemove}
-            onToggleEdge={onToggleEdge}
-            onDraw={onDraw}
-            onCancelDraw={() => setMode('edit')}
-          />
-          {mode === 'draw' && <div className="banner">Click each corner of your plot. Press Enter or click the first corner to finish. Esc cancels.</div>}
-          {!an.valid && an.error && <div className="banner bad">{an.error}</div>}
-          <div className="pane-title">Map</div>
-        </div>
-        <button className="swap glass" onClick={() => setMapMain((m) => !m)} aria-label={mapMain ? 'Show 3D large' : 'Show map large'}>
-          {mapMain ? 'View 3D large' : 'View map large'}
-        </button>
-
-        <header className="hud top">
-          <div className="brand glass">
-            <span className="logo" aria-hidden>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M4 20V9l5-3v14M9 20V4l7 3v13M16 20v-8l4 2v6M3 20h18" /></svg>
-            </span>
-            <div>
-              <h1>What can I build here?</h1>
-              <p>Thonglor, Bangkok</p>
-            </div>
-          </div>
-
-          <div className="answer glass" aria-live="polite">
-            {hasAnswer ? (
-              <>
-                <div className="a-lead"><span>You can build up to</span><strong>{env!.maxFloors} floors</strong></div>
-                <div className="a-item"><b>{fmt(env!.maxHeight, 0)} m</b><span>tall</span></div>
-                <div className="a-item"><b>{cap > 0 && isFinite(cap) ? fmt(cap) : '–'} m²</b><span>floor area</span></div>
-                <div className="a-item"><b>{fmt(env!.baseArea)} m²</b><span>footprint</span></div>
-              </>
-            ) : (
-              <div className="a-lead"><span>{an.error ?? 'Click the street side of your plot on the map'}</span></div>
-            )}
-          </div>
-
-          <div className="top-actions glass">
-            <button className="btn quiet" onClick={() => setWelcome(true)}>How it works</button>
-            <button className="btn quiet" onClick={reset}>Start over</button>
-            <button className="btn solid" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>
-          </div>
-        </header>
-
-        <Panel
-          area={an.area}
-          error={an.error}
-          mode={mode}
-          onMode={setMode}
-          onPreset={onPreset}
-          frontage={frontage}
-          edgeLen={an.edgeLen}
-          roadHints={roadHints}
-          onWidth={(edge, w) => setFrontage((fs) => fs.map((f) => (f.edge === edge ? { ...f, width: w } : f)))}
-          onRemoveEdge={(edge) => setFrontage((fs) => fs.filter((f) => f.edge !== edge))}
-          type={type}
-          onType={(t) => {
-            setType(t)
-            resetAdj()
-          }}
-          outsideData={outside}
-          onRules={() => setRulesOpen(true)}
+    <div className={cx('relative h-full overflow-hidden max-lg:flex max-lg:h-auto max-lg:min-h-full max-lg:flex-col max-lg:gap-3 max-lg:overflow-visible max-lg:p-3', stale && '[&_.scene-host]:opacity-95')}>
+      <div className={cx(base, mapMain ? insetPane : mainPane)}>
+        <Scene3DView
+          site={site}
+          plot={plot}
+          valid={an.valid}
+          roadEdges={roadEdges}
+          envelope={env?.slices ?? null}
+          envFloorH={TYPES[dType].floorH}
+          showEnvelope={showEnv}
+          design={designView}
+          showSurroundings={showSurr}
+          focusKey={focusKey}
+          center={center}
         />
-
-        <DesignDetail
-          design={design}
-          adjusted={!!design && (floorAdj[design.id] ?? 0) !== 0}
-          onAdjust={(d) => design && setFloorAdj((a) => ({ ...a, [design.id]: (a[design.id] ?? 0) + d }))}
-          onReset={() => design && setFloorAdj((a) => ({ ...a, [design.id]: 0 }))}
-        />
-
-        <div className="hud tools glass">
-          <label><input type="checkbox" checked={showEnv} onChange={(e) => setShowEnv(e.target.checked)} /><i className="k1" /> Allowed space</label>
-          <label><input type="checkbox" checked={showSurr} onChange={(e) => setShowSurr(e.target.checked)} /><i className="k2" /> Neighbours</label>
-          <button className="mini" onClick={() => setFocusKey((k) => k + 1)}>Re-centre</button>
-        </div>
-
-        <DesignDock designs={an.designs} selected={design?.id ?? ''} noDesignReason={an.noDesignReason} onSelect={setSelected} />
-
-        {rulesOpen && <RulesDrawer rules={rules} toggles={toggles} onToggle={(k) => setToggles((t) => ({ ...t, [k]: !t[k] }))} onClose={() => setRulesOpen(false)} />}
-
-        {welcome && (
-          <div className="modal-wrap" onClick={closeWelcome}>
-            <div className="welcome glass" role="dialog" aria-label="How it works" onClick={(e) => e.stopPropagation()}>
-              <h2>What can you build on this plot?</h2>
-              <ol>
-                <li><b>Shape your plot.</b> Drag the corners on the small map, or draw your own.</li>
-                <li><b>Click the side facing the street.</b> It turns orange.</li>
-                <li><b>Choose condo or office.</b> The 3D view and the designs update at once.</li>
-              </ol>
-              <button className="btn solid wide" onClick={closeWelcome}>Start exploring</button>
-              <p className="fine">Based on the Bangkok City Plan 2556 (zone ย.9) and building regulations 33 (2535) and 55 (2543).{site ? ` ${site.counts.measured} of ${site.counts.measured + site.counts.estimated} neighbouring buildings have a surveyed height; the rest are estimated.` : ''} Map © OpenStreetMap contributors. An early study, not legal or architectural advice.</p>
-            </div>
+        {!site && !siteErr && (
+          <div className="absolute inset-0 z-[4] grid place-items-center bg-night-900/80 text-[13px] font-semibold text-mute">
+            <span className="flex items-center gap-2.5"><span className="h-4 w-4 animate-spin rounded-full border-2 border-mint-400 border-t-transparent" />Loading the neighbourhood…</span>
           </div>
         )}
+        {siteErr && <div className="absolute inset-x-3 bottom-3 z-[6] rounded-xl bg-red-900/90 px-3 py-2 text-[12.5px]">{siteErr}</div>}
       </div>
+
+      <div className={cx(base, mapMain ? mainPane : insetPane)}>
+        <MapView
+          plot={plot}
+          roadEdges={roadEdges}
+          roadWidths={roadWidths}
+          mode={mode}
+          invalid={!an.valid && plot.length >= 3}
+          stations={site?.stations ?? []}
+          focusKey={focusKey}
+          onChange={onChange}
+          onInsert={onInsert}
+          onRemove={onRemove}
+          onToggleEdge={onToggleEdge}
+          onDraw={onDraw}
+          onCancelDraw={() => setMode('edit')}
+        />
+        <span className={cx('pointer-events-none absolute top-2.5 z-[5] rounded-lg border border-white/12 bg-night-900/85 px-2.5 py-1 text-[11.5px] font-bold backdrop-blur', mapMain ? 'left-[310px] max-lg:left-2.5' : 'left-2.5')}>Map</span>
+        {mode === 'draw' && <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[6] rounded-xl border border-mint-400/40 bg-night-900/95 px-3 py-2 text-[12.5px]">Click each corner of your plot. Press Enter or click the first corner to finish. Esc cancels.</div>}
+        {!an.valid && an.error && <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[6] rounded-xl bg-red-900/90 px-3 py-2 text-[12.5px]">{an.error}</div>}
+      </div>
+
+      <button
+        onClick={() => setMapMain((m) => !m)}
+        className="glass absolute right-[208px] top-[252px] z-[12] inline-flex w-[128px] items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11.5px] font-semibold transition hover:border-mint-400/70 hover:text-mint-400 max-lg:hidden"
+      >
+        <Maximize2 size={12} />
+        {mapMain ? 'Open 3D large' : 'Open map large'}
+      </button>
+
+      <header className="z-10 flex flex-wrap items-center gap-3 lg:absolute lg:inset-x-3.5 lg:top-3.5 max-lg:order-1">
+        <div className="glass flex items-center gap-2.5 rounded-2xl py-1.5 pl-1.5 pr-4">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-mint-300 to-mint-600 text-night-950 shadow-glow"><Building2 size={19} strokeWidth={2.2} /></span>
+          <div className="leading-none">
+            <h1 className="font-display text-[22px] font-normal">What can I build here?</h1>
+            <p className="mt-1 text-[11.5px] text-mute">Thonglor, Bangkok</p>
+          </div>
+        </div>
+
+        <div aria-live="polite" className="glass flex min-h-[50px] flex-1 items-center justify-center rounded-2xl px-5 py-1.5 max-lg:basis-full max-lg:order-last lg:mx-auto lg:max-w-[640px]">
+          {hasAnswer ? (
+            <div className="flex items-center divide-x divide-white/10">
+              <div className="flex items-baseline gap-2.5 pr-5">
+                <span className="text-[12px] text-mute">You can build up to</span>
+                <strong className="font-display text-[34px] font-normal leading-none text-mint-400">{env!.maxFloors} floors</strong>
+              </div>
+              {[
+                [`${fmt(env!.maxHeight, 0)} m`, 'tall'],
+                [`${cap > 0 && isFinite(cap) ? fmt(cap) : '–'} m²`, 'floor area'],
+                [`${fmt(env!.baseArea)} m²`, 'footprint'],
+              ].map(([v, l]) => (
+                <div key={l} className="flex flex-col px-4 leading-tight">
+                  <b className="text-[15px] tabular-nums">{v}</b>
+                  <span className="text-[11px] text-mute">{l}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <span className="text-[13px] text-mute">{an.error ?? 'Click the street side of your plot on the map'}</span>
+          )}
+        </div>
+
+        <div className="glass flex items-center gap-1 rounded-2xl p-1.5">
+          <Button size="sm" variant="ghost" icon={<CircleHelp size={14} />} onClick={() => setWelcome(true)}>How it works</Button>
+          <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={reset}>Start over</Button>
+          <Button size="sm" variant="solid" icon={copied ? <Check size={14} strokeWidth={3} /> : <Share2 size={14} />} onClick={share}>{copied ? 'Copied' : 'Share'}</Button>
+        </div>
+      </header>
+
+      <Panel
+        className="z-10 lg:absolute lg:bottom-3.5 lg:left-3.5 lg:top-[70px] lg:w-[292px] max-lg:order-4"
+        area={an.area}
+        error={an.error}
+        mode={mode}
+        onMode={setMode}
+        onPreset={onPreset}
+        frontage={frontage}
+        edgeLen={an.edgeLen}
+        roadHints={roadHints}
+        onWidth={(edge, w) => setFrontage((fs) => fs.map((f) => (f.edge === edge ? { ...f, width: w } : f)))}
+        onRemoveEdge={(edge) => setFrontage((fs) => fs.filter((f) => f.edge !== edge))}
+        type={type}
+        onType={(t) => {
+          setType(t)
+          resetAdj()
+        }}
+        outsideData={outside}
+        onRules={() => setRulesOpen(true)}
+      />
+
+      <DesignDetail
+        className="z-10 lg:absolute lg:bottom-[62px] lg:right-3.5 lg:top-[302px] lg:w-[330px] max-lg:order-6"
+        design={design}
+        adjusted={!!design && (floorAdj[design.id] ?? 0) !== 0}
+        onAdjust={(d) => design && setFloorAdj((a) => ({ ...a, [design.id]: (a[design.id] ?? 0) + d }))}
+        onReset={() => design && setFloorAdj((a) => ({ ...a, [design.id]: 0 }))}
+      />
+
+      <div className="glass z-10 flex items-center gap-1.5 rounded-2xl p-1.5 lg:absolute lg:bottom-3.5 lg:right-3.5 max-lg:order-3 max-lg:flex-wrap">
+        <button aria-pressed={showEnv} className={toolBtn(showEnv)} onClick={() => setShowEnv(!showEnv)}><Layers size={13} />Allowed space</button>
+        <button aria-pressed={showSurr} className={toolBtn(showSurr)} onClick={() => setShowSurr(!showSurr)}><LayoutGrid size={13} />Neighbours</button>
+        <button className={toolBtn(false)} onClick={() => setFocusKey((k) => k + 1)}><Crosshair size={13} />Re-centre</button>
+      </div>
+
+      <DesignDock className="z-10 lg:absolute lg:bottom-3.5 lg:left-[318px] lg:right-[356px] max-lg:order-5" designs={an.designs} selected={design?.id ?? ''} noDesignReason={an.noDesignReason} onSelect={setSelected} />
+
+      {rulesOpen && <RulesDrawer rules={rules} toggles={toggles} onToggle={(k) => setToggles((t) => ({ ...t, [k]: !t[k] }))} onClose={() => setRulesOpen(false)} />}
+
+      {welcome && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-night-950/65 p-4 backdrop-blur-sm animate-fadein" onClick={closeWelcome}>
+          <div role="dialog" aria-label="How it works" onClick={(e) => e.stopPropagation()} className="glass w-[min(440px,100%)] animate-popin rounded-3xl bg-night-900/95 p-7">
+            <h2 className="font-display text-[34px] font-normal leading-[1.05]">What can you build on this plot?</h2>
+            <ol className="mt-5 flex flex-col gap-4">
+              {[
+                [Move, 'Shape your plot', 'Drag the corners on the small map, or draw your own.'],
+                [MousePointerClick, 'Click the street side', 'The side facing the road turns orange.'],
+                [Building2, 'Choose condo or office', 'The 3D view and the designs update at once.'],
+              ].map(([Icon, t, d]) => {
+                const I = Icon as typeof Move
+                return (
+                  <li key={t as string} className="flex gap-3.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-mint-400/12 text-mint-400 ring-1 ring-mint-400/30"><I size={17} /></span>
+                    <span className="leading-snug">
+                      <b className="block text-[14px]">{t as string}</b>
+                      <span className="text-[13px] text-mute">{d as string}</span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+            <Button variant="solid" full className="mt-6 !h-11 !text-[14px]" onClick={closeWelcome}>Start exploring</Button>
+            <p className="mt-4 text-[11px] leading-snug text-mute">
+              Based on the Bangkok City Plan 2556 (zone ย.9) and building regulations 33 (2535) and 55 (2543).
+              {site ? ` ${site.counts.measured} of ${site.counts.measured + site.counts.estimated} neighbouring buildings have a surveyed height; the rest are estimated.` : ''} Map © OpenStreetMap contributors. An early study, not legal or architectural advice.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

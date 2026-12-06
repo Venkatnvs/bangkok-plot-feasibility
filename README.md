@@ -1,0 +1,69 @@
+# Bangkok plot feasibility: what can I build here?
+
+A browser tool for a Bangkok plot owner. Draw a plot on the map (any shape), mark the road it faces, pick a building type, and see:
+
+- the rules that apply (FAR, open space, setbacks, height), each with its legal source and an on/off switch;
+- the buildable envelope in 3D, following the real plot outline, with each rule visibly changing it;
+- at least two concept designs, each with a pass/fail checklist, shown among the real surrounding buildings and roads.
+
+Zone covered: **ย.9 (very-high-density residential, Thonglor / Watthana)**. Building types: **condominium** and **office**.
+
+## Run it
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm test          # 27 unit tests for the rules and geometry engine
+npm run build     # static site in dist/
+```
+
+It is a static site with no backend, login or API keys. Serve `dist/` from any static host (nginx, Netlify, Vercel, GitHub Pages).
+
+## Stack
+
+| Concern | Choice |
+|---|---|
+| App | React 18 + TypeScript + Vite |
+| 2D plan | MapLibre GL JS, custom draw/drag/insert/remove corners, click an edge to mark the road |
+| 3D | Three.js, rendered on demand |
+| Geometry | `polygon-clipping` (union/intersection/difference), local metric projection |
+| Rules engine | Pure TypeScript in `src/engine/`, unit-tested with Vitest |
+| Surroundings | OpenStreetMap, fetched once into `public/data/site.json` by `scripts/fetch-osm.mjs` |
+| Base map | OpenStreetMap raster tiles |
+
+Everything updates live as you drag a corner; the shareable link stores the whole state in the URL hash.
+
+## How the rules combine
+
+See `RESEARCH.md` for clause-by-clause sources. In short:
+
+- **FAR** at most 7:1 (zone), and at most 10:1 for a high-rise.
+- **High-rise** means 23 m or taller, or 10,000 m² or more of floor area. Otherwise the low-rise rules apply.
+- **Setbacks** are per edge. Road edges follow the road width (under 10 m: 6 m from the centre line; 10–20 m: one-tenth of the width; over 20 m: 2 m). Side and rear edges are 2 m (up to 9 m tall) or 3 m (9–23 m). A high-rise needs 6 m from every boundary.
+- **Height** is at most twice the distance to the opposite road boundary, so the top of the envelope slopes. The wider road governs where two roads front the plot.
+- **Open space** is the largest of 4.5% of floor area, 30% (residential high-rise) or 10% (non-residential) of the land, and 30% / 10% of the largest floor. At least half must be planted.
+- **High-rise access** needs a plot edge of at least 12 m on a road of at least 10 m.
+- **Offices** over 10,000 m² need a road of 16 m or more, or a station within 500 m.
+
+The envelope is computed floor by floor: each floor slice is the plot minus the setback strips, clipped by the height slope. Concept designs are searched over floor count and footprint inset, then evaluated by an independent checker, so the +/− floor steppers can make a check fail honestly.
+
+## Assumptions and limits (stated, not hidden)
+
+- No official ย.9 zone-map polygons were available, so the whole data area is treated as ย.9. The zone is a fixed assumption, not detected from the drawn plot.
+- The road width is a user input (default taken from the OpenStreetMap drawn width). OSM carries no legal right-of-way width. Confirm it on site.
+- Building heights from OSM are mostly estimated (only about 3% have a mapped height) and are labelled as estimates.
+- FAR bonuses (for example public benefit) and the BMA Building Control Ordinance B.E. 2544 details are not modelled.
+- The station position approximates the platform.
+- This is a feasibility sketch, not legal advice or a permit check.
+
+## Layout
+
+```
+src/engine/   rules, setbacks, envelope, designs, analysis (pure TS + tests)
+src/lib/      projection, site data, plot operations, URL state, 3D scene
+src/components/  MapView, Scene3DView, Panel, Designs
+scripts/      fetch-osm.mjs (one-off OSM prefetch)
+RESEARCH.md   verified rules with sources and open questions
+```
+
+Map data © OpenStreetMap contributors.

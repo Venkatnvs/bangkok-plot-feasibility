@@ -85,6 +85,36 @@ export function nearestRoad(site: Site, p: Pt, maxDist = 14): { road: Road; dist
   return best
 }
 
+/**
+ * The road a plot edge most plausibly fronts: sample several points along the edge and pick the mapped road
+ * with the smallest average distance (a single midpoint can sit nearer to a side street).
+ */
+export function roadForEdge(site: Site, a: Pt, b: Pt, maxMean = 18): { road: Road; dist: number } | null {
+  const samples: Pt[] = [0.1, 0.3, 0.5, 0.7, 0.9].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+  const reach = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + maxMean + 10
+  const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  let best: { road: Road; dist: number } | null = null
+  for (const r of site.roads) {
+    let near = false
+    for (const q of r.pts) {
+      if (Math.abs(q[0] - mid[0]) < reach && Math.abs(q[1] - mid[1]) < reach) {
+        near = true
+        break
+      }
+    }
+    if (!near) continue
+    let sum = 0
+    for (const sp of samples) {
+      let d = Infinity
+      for (let i = 0; i < r.pts.length - 1; i++) d = Math.min(d, distPointSegment(sp, r.pts[i], r.pts[i + 1]))
+      sum += d
+    }
+    const mean = sum / samples.length
+    if (mean <= maxMean && (!best || mean < best.dist)) best = { road: r, dist: mean }
+  }
+  return best
+}
+
 /** Indices of buildings that overlap the plot (they are treated as demolished). */
 export function overlappingBuildings(site: Site, ring: Pt[]): Set<number> {
   const out = new Set<number>()

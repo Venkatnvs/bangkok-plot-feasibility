@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import maplibregl from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { toLocal, toLonLat, ORIGIN, type Pt } from '../lib/proj'
 import type { Station } from '../engine/analyze'
@@ -19,6 +20,8 @@ export interface MapProps {
   onDraw: (ring: Pt[]) => void
   onCancelDraw: () => void
 }
+
+maplibregl.setWorkerUrl(workerUrl)
 
 const empty = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] })
 
@@ -62,6 +65,7 @@ export function MapView(props: MapProps) {
   const pending = useRef<Pt[] | null>(null)
   const labels = useRef<maplibregl.Marker[]>([])
   const stationMarkers = useRef<maplibregl.Marker[]>([])
+  const userMoved = useRef(false)
 
   // ---- create map once
   useEffect(() => {
@@ -69,7 +73,7 @@ export function MapView(props: MapProps) {
       container: host.current!,
       center: [ORIGIN.lon, ORIGIN.lat],
       zoom: 17,
-      maxZoom: 20,
+      maxZoom: 19,
       minZoom: 12,
       doubleClickZoom: false,
       attributionControl: { compact: true },
@@ -78,19 +82,22 @@ export function MapView(props: MapProps) {
         sources: {
           base: {
             type: 'raster',
-            tiles: [
-              'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-              'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-              'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-            ],
+            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
             tileSize: 256,
-            attribution: '© OpenStreetMap contributors © CARTO',
+            attribution: '© OpenStreetMap contributors',
           },
         },
         layers: [{ id: 'base', type: 'raster', source: 'base' }],
       },
     })
     mapRef.current = map
+    const ro = new ResizeObserver(() => {
+      map.resize()
+      if (!userMoved.current && ready.current) fit(false)
+    })
+    ro.observe(host.current!)
+    map.on('dragstart', () => (userMoved.current = true))
+    map.on('wheel', () => (userMoved.current = true))
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
 
     map.on('load', () => {
@@ -261,6 +268,7 @@ export function MapView(props: MapProps) {
     return () => {
       ;(map as unknown as { _kd?: () => void })._kd?.()
       cancelAnimationFrame(raf.current)
+      ro.disconnect()
       map.remove()
       mapRef.current = null
       ready.current = false
@@ -268,14 +276,14 @@ export function MapView(props: MapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  function fit() {
+  function fit(animate = true) {
     const map = mapRef.current
     const pl = P.current.plot
     if (!map || pl.length < 3) return
     const ll = pl.map((p) => toLonLat(p[0], p[1]))
     const b = new maplibregl.LngLatBounds(ll[0], ll[0])
     ll.forEach((c) => b.extend(c))
-    map.fitBounds(b, { padding: 110, maxZoom: 19, duration: 500 })
+    map.fitBounds(b, { padding: 70, maxZoom: 19, duration: animate ? 500 : 0 })
   }
 
   function sync() {
@@ -292,7 +300,7 @@ export function MapView(props: MapProps) {
     while (labels.current.length > n) labels.current.pop()!.remove()
     while (labels.current.length < n) {
       const el = document.createElement('div')
-      el.className = 'edge-label'
+      el.classList.add('edge-label')
       labels.current.push(new maplibregl.Marker({ element: el }).setLngLat([ORIGIN.lon, ORIGIN.lat]).addTo(map))
     }
     p.plot.forEach((a, i) => {
@@ -303,7 +311,7 @@ export function MapView(props: MapProps) {
       m.setLngLat([lon, lat])
       const el = m.getElement()
       const road = p.roadEdges.includes(i)
-      el.className = 'edge-label' + (road ? ' road' : '')
+      el.classList.toggle('road', road)
       el.textContent = road ? `ROAD ${p.roadWidths[i] ?? ''} m · ${len.toFixed(1)} m` : `${len.toFixed(1)} m`
       el.style.display = p.mode === 'draw' || n < 3 ? 'none' : ''
     })
@@ -325,7 +333,10 @@ export function MapView(props: MapProps) {
   }, [props.mode])
 
   useEffect(() => {
-    if (props.focusKey > 0) fit()
+    if (props.focusKey > 0) {
+      userMoved.current = false
+      fit()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusKey])
 

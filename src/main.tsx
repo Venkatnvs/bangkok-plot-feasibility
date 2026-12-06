@@ -1,4 +1,4 @@
-import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource/instrument-serif'
 import '@fontsource-variable/figtree'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'

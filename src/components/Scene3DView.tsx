@@ -54,7 +54,7 @@ export function Scene3DView(p: Props) {
   }, [p.showSurroundings])
 
   useEffect(() => {
-    if (p.focusKey > 0) scene.current?.focus(p.center, 70)
+    if (p.focusKey > 0) scene.current?.focus(p.center, 100)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.focusKey])
 

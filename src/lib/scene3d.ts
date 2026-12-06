@@ -112,22 +112,22 @@ export class Scene3D {
   constructor(private el: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    this.renderer.setClearColor(0xe9edf0)
+    this.renderer.setClearColor(0x0a1822)
     el.appendChild(this.renderer.domElement)
     this.renderer.domElement.style.display = 'block'
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 1, 8000)
     this.camera.position.set(120, 140, 150)
-    this.scene.fog = new THREE.Fog(0xe9edf0, 700, 2400)
+    this.scene.fog = new THREE.Fog(0x0a1822, 500, 2000)
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xaeb6bd, 1.0))
-    const sun = new THREE.DirectionalLight(0xffffff, 1.15)
+    this.scene.add(new THREE.HemisphereLight(0xa9cfe2, 0x16303f, 1.05))
+    const sun = new THREE.DirectionalLight(0xfff0d8, 1.05)
     sun.position.set(220, 400, 160)
     this.scene.add(sun)
 
     const g = new THREE.PlaneGeometry(9000, 9000)
     g.rotateX(-Math.PI / 2)
-    this.ground = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xf3f4f1 }))
+    this.ground = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x0e2432 }))
     this.ground.position.y = -0.05
     this.scene.add(this.ground)
     this.scene.add(this.plotGroup, this.envGroup, this.designGroup)
@@ -189,7 +189,7 @@ export class Scene3D {
     for (const r of site.roads) ribbon(roads, r.pts, Math.max(3, r.w), 0.04)
     const rm = new THREE.Mesh(
       roads.geometry(false),
-      new THREE.MeshBasicMaterial({ color: 0xd3d8de, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
+      new THREE.MeshBasicMaterial({ color: 0x1d3a4e, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
     )
     this.scene.add(rm)
 
@@ -213,8 +213,8 @@ export class Scene3D {
       const b = site.buildings[id]
       if (b.ring.length < 3) continue
       const shade = 0.72 + Math.min(0.22, b.h / 200)
-      cMeasured.setRGB(0.66 * shade + 0.1, 0.69 * shade + 0.1, 0.74 * shade + 0.1)
-      cEst.setRGB(0.80 * shade + 0.08, 0.81 * shade + 0.08, 0.83 * shade + 0.08)
+      cMeasured.setRGB(0.34 * shade + 0.04, 0.45 * shade + 0.05, 0.56 * shade + 0.06)
+      cEst.setRGB(0.27 * shade + 0.04, 0.36 * shade + 0.05, 0.45 * shade + 0.06)
       const c = b.est ? cEst : cMeasured
       addWalls(buf, b.ring, 0, b.h, c)
       addCap(buf, [b.ring], b.h, c)
@@ -264,12 +264,12 @@ export class Scene3D {
     this.plotGroup.add(
       new THREE.Mesh(
         fill.geometry(false),
-        new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
       ),
     )
     const line = new Buf()
     ribbon(line, ring, 0.7, 0.16, true)
-    this.plotGroup.add(new THREE.Mesh(line.geometry(false), new THREE.MeshBasicMaterial({ color: 0x0f766e, side: THREE.DoubleSide })))
+    this.plotGroup.add(new THREE.Mesh(line.geometry(false), new THREE.MeshBasicMaterial({ color: 0x5eead4, side: THREE.DoubleSide })))
     const road = new Buf()
     for (const e of roadEdges) {
       const a = ring[e]
@@ -328,7 +328,7 @@ export class Scene3D {
     )
     const lg = new THREE.BufferGeometry()
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
-    this.envGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.45 })))
+    this.envGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.6 })))
     this.invalidate()
   }
 

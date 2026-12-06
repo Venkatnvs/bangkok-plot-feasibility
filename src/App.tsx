@@ -7,7 +7,7 @@ import { analyze, buildRules } from './engine/analyze'
 import { ALL_ON, TYPES, type BuildingType, type Toggles } from './engine/rules'
 import type { Frontage } from './engine/envelope'
 import { centroid, type Pt } from './engine/geometry'
-import { fmt } from './engine/designs'
+import { fmt, gfaCap } from './engine/designs'
 import { loadSite, roadForEdge, insideBbox, type Site } from './lib/site'
 import { toLonLat } from './lib/proj'
 import { DEFAULT_PLOT, DEFAULT_ROAD_WIDTH, insertVertex, orientCCW, placePreset, removeVertex, type PresetId } from './lib/plotops'
@@ -30,6 +30,22 @@ export function App() {
   const [showSurr, setShowSurr] = useState(true)
   const [focusKey, setFocusKey] = useState(1)
   const [copied, setCopied] = useState(false)
+  const [view, setView] = useState<'both' | 'map' | '3d'>('both')
+  const [welcome, setWelcome] = useState(() => {
+    try {
+      return localStorage.getItem('welcomed') !== '1'
+    } catch {
+      return true
+    }
+  })
+  const closeWelcome = () => {
+    setWelcome(false)
+    try {
+      localStorage.setItem('welcomed', '1')
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     loadSite().then(setSite).catch((e) => setSiteErr(String(e.message || e)))
@@ -185,19 +201,26 @@ export function App() {
   const outside = !!site && an.valid ? !insideBbox(site, toLonLat, plot) : false
   const designView = design && an.valid ? { footprint: design.footprint, floors: design.floors, floorH: design.floorH, color: design.color } : null
 
+  const cap = an.ctx && env ? gfaCap(an.ctx, env.regime) : 0
+  const openReq = design?.open.required ?? 0
+  const hasAnswer = !!env && an.valid && env.maxFloors > 0
+
   return (
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden>▦</span>
+          <span className="logo" aria-hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M4 20V9l5-3v14M9 20V4l7 3v13M16 20v-8l4 2v6M3 20h18" /></svg>
+          </span>
           <div>
             <h1>What can I build here?</h1>
-            <p>Bangkok · zone ย.9 (Thonglor / Watthana) · plot feasibility in 3D</p>
+            <p>Thonglor, Bangkok · check a plot in minutes</p>
           </div>
         </div>
         <div className="top-actions">
-          <button className="btn ghost" onClick={share}>{copied ? 'Link copied' : 'Copy share link'}</button>
-          <button className="btn ghost" onClick={reset}>Reset</button>
+          <button className="btn ghost" onClick={() => setWelcome(true)}>How it works</button>
+          <button className="btn ghost" onClick={reset}>Start over</button>
+          <button className="btn solid" onClick={share}>{copied ? 'Link copied' : 'Share this plot'}</button>
         </div>
       </header>
 
@@ -225,9 +248,31 @@ export function App() {
         />
 
         <section className="stage">
-          <div className="views">
-            <div className="pane">
-              <div className="pane-title">Plan · edit plot</div>
+          <div className="answer" aria-live="polite">
+            {hasAnswer ? (
+              <>
+                <div className="a-lead">
+                  <span>On this plot you can build up to</span>
+                  <strong>{env!.maxFloors} floors</strong>
+                </div>
+                <div className="a-item"><b>{fmt(env!.maxHeight, 0)} m</b><span>tallest point</span></div>
+                <div className="a-item"><b>{cap > 0 && isFinite(cap) ? fmt(cap) : '–'} m²</b><span>total floor area</span></div>
+                <div className="a-item"><b>{openReq > 0 ? fmt(openReq) : '–'} m²</b><span>open space to keep</span></div>
+                <div className="a-item"><b>{fmt(env!.baseArea)} m²</b><span>buildable footprint</span></div>
+              </>
+            ) : (
+              <div className="a-lead"><span>{an.error ?? 'Pick the street side to see what you can build.'}</span></div>
+            )}
+            <div className="viewsw" role="group" aria-label="Layout">
+              {(['map', 'both', '3d'] as const).map((v) => (
+                <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'map' ? 'Map' : v === 'both' ? 'Both' : '3D'}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className={'views v-' + view}>
+            <div className="pane pane-map">
+              <div className="pane-title">Your plot</div>
               <MapView
                 plot={plot}
                 roadEdges={roadEdges}
@@ -243,12 +288,23 @@ export function App() {
                 onDraw={onDraw}
                 onCancelDraw={() => setMode('edit')}
               />
-              {mode === 'draw' && <div className="banner">Click to place corners. Click the first corner or press Enter to finish. Esc cancels.</div>}
+              {mode === 'draw' && <div className="banner">Click each corner of your plot. Press Enter or click the first corner to finish. Esc cancels.</div>}
               {!an.valid && an.error && <div className="banner bad">{an.error}</div>}
+              {welcome && (
+                <div className="welcome" role="dialog" aria-label="How it works">
+                  <h2>Find out what you can build</h2>
+                  <ol>
+                    <li><b>Shape your plot.</b> Drag the corners on this map, or draw your own.</li>
+                    <li><b>Click the side facing the street.</b> It turns orange.</li>
+                    <li><b>Pick condo or office.</b> The 3D view and designs update instantly.</li>
+                  </ol>
+                  <button className="btn solid" onClick={closeWelcome}>Got it, let me try</button>
+                </div>
+              )}
             </div>
 
-            <div className="pane">
-              <div className="pane-title">3D · allowed space</div>
+            <div className="pane pane-3d">
+              <div className="pane-title">3D view</div>
               <Scene3DView
                 site={site}
                 plot={plot}
@@ -262,31 +318,25 @@ export function App() {
                 focusKey={focusKey}
                 center={center}
               />
-              {!site && !siteErr && <div className="loading">Loading the surrounding buildings…</div>}
+              {!site && !siteErr && <div className="loading">Loading the neighbourhood…</div>}
               {siteErr && <div className="banner bad">{siteErr}</div>}
               <div className="overlay">
                 <label><input type="checkbox" checked={showEnv} onChange={(e) => setShowEnv(e.target.checked)} /> Allowed space</label>
                 <label><input type="checkbox" checked={showSurr} onChange={(e) => setShowSurr(e.target.checked)} /> Neighbours</label>
                 <button className="mini" onClick={() => setFocusKey((k) => k + 1)}>Re-centre</button>
               </div>
-              {env && env.maxFloors > 0 && an.valid && (
-                <div className="envstat">
-                  <b>{env.regime === 'high' ? 'High-rise' : 'Low-rise'} envelope</b>
-                  <span>up to {env.maxFloors} floors · {fmt(env.maxHeight, 1)} m</span>
-                  <span>footprint after setbacks {fmt(env.baseArea)} m²</span>
-                </div>
-              )}
               <div className="legend">
-                <i className="g1" /> existing building <i className="g2" /> height estimated <i className="g3" /> allowed space
-                {site && <span> · {site.counts.measured} of {site.counts.measured + site.counts.estimated} buildings have a mapped height</span>}
+                <span><i className="g3" /> Space you may build in</span>
+                <span><i className="g1" /> Existing building</span>
+                {design && <span><i className="g4" style={{ background: design.color }} /> {design.name}</span>}
               </div>
             </div>
           </div>
 
           <div className="designs-wrap">
             <div className="dw-head">
-              <h2>Concept designs that fit</h2>
-              <p>Each design is checked against the rules independently. Use + and − to test what breaks.</p>
+              <h2>Designs that fit your plot</h2>
+              <p>Tap a design to see it in 3D. Use + and − on the floors to find the limit.</p>
             </div>
             <Designs
               designs={an.designs}
@@ -298,7 +348,8 @@ export function App() {
               onResetAdj={(id) => setFloorAdj((a) => ({ ...a, [id]: 0 }))}
             />
             <footer className="foot">
-              Rules read from the Bangkok Comprehensive Plan 2556 (zone ย.9, Cl.16) and Building Control Ministerial Regulations 33 (2535) and 55 (2543). Surroundings © OpenStreetMap contributors. An informal study, not legal or architectural advice.
+              Based on the Bangkok City Plan 2556 (zone ย.9) and building regulations 33 (2535) and 55 (2543).
+              {site ? ` ${site.counts.measured} of ${site.counts.measured + site.counts.estimated} neighbouring buildings have a surveyed height; the rest are estimated.` : ''} Map data © OpenStreetMap contributors. An early study, not legal or architectural advice.
             </footer>
           </div>
         </section>

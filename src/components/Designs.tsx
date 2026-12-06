@@ -13,10 +13,11 @@ interface Props {
 
 export function Designs({ designs, selected, noDesignReason, onSelect, onAdjust, adj, onResetAdj }: Props) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [tables, setTables] = useState<Record<string, boolean>>({})
   if (designs.length === 0) {
     return (
       <div className="designs-empty">
-        <strong>No compliant design for this plot.</strong>
+        <strong>No design fits this plot yet</strong>
         <span>{noDesignReason}</span>
       </div>
     )
@@ -24,22 +25,29 @@ export function Designs({ designs, selected, noDesignReason, onSelect, onAdjust,
   return (
     <div className="designs">
       {designs.map((d) => {
-        const fails = d.checks.filter((c) => !c.pass && !c.off).length
+        const applicable = d.checks.filter((c) => !c.off)
+        const failing = applicable.filter((c) => !c.pass)
+        const fails = failing.length
         const isSel = d.id === selected
         const changed = (adj[d.id] ?? 0) !== 0
+        const list = open[d.id] ? d.checks : failing.length ? failing : []
         return (
-          <article key={d.id} className={'design' + (isSel ? ' sel' : '')} style={{ ['--dc' as string]: d.color }} onClick={() => onSelect(d.id)}>
+          <article key={d.id} className={'design' + (isSel ? ' sel' : '') + (fails ? ' failing' : '')} style={{ ['--dc' as string]: d.color }} onClick={() => onSelect(d.id)}>
             <header>
               <span className="swatch" />
               <div className="dh">
                 <h3>{d.name}</h3>
                 <p>{d.blurb}</p>
               </div>
-              <span className={'badge ' + (fails ? 'bad' : 'good')}>{fails ? `${fails} fail${fails > 1 ? 's' : ''}` : 'Compliant'}</span>
             </header>
 
+            <div className={'verdict ' + (fails ? 'bad' : 'good')}>
+              <span className="vi" aria-hidden>{fails ? '!' : '✓'}</span>
+              <span>{fails ? `${fails} of ${applicable.length} checks fail` : `Passes all ${applicable.length} checks`}</span>
+            </div>
+
             <dl className="metrics">
-              <div>
+              <div className="m-floors">
                 <dt>Floors</dt>
                 <dd>
                   <span className="stepper" onClick={(e) => e.stopPropagation()}>
@@ -49,62 +57,42 @@ export function Designs({ designs, selected, noDesignReason, onSelect, onAdjust,
                   </span>
                 </dd>
               </div>
-              <div>
-                <dt>Height</dt>
-                <dd>{fmt(d.height, 1)} m</dd>
-              </div>
-              <div>
-                <dt>Floor area</dt>
-                <dd>{fmt(d.gfa)} m²</dd>
-              </div>
-              <div>
-                <dt>FAR</dt>
-                <dd>{fmt(d.far, 2)}</dd>
-              </div>
-              <div>
-                <dt>Footprint</dt>
-                <dd>{fmt(d.floorAreas[0] ?? 0)} m²</dd>
-              </div>
-              <div>
-                <dt>Open space</dt>
-                <dd>{fmt(d.open.provided)} m²</dd>
-              </div>
+              <div><dt>Height</dt><dd>{fmt(d.height, 1)} m</dd></div>
+              <div><dt>Floor area</dt><dd>{fmt(d.gfa)} m²</dd></div>
+              <div><dt>FAR</dt><dd>{fmt(d.far, 2)}</dd></div>
+              <div><dt>Footprint</dt><dd>{fmt(d.floorAreas[0] ?? 0)} m²</dd></div>
+              <div><dt>Open space</dt><dd>{fmt(d.open.provided)} m²</dd></div>
             </dl>
             {changed && (
-              <button
-                className="linkbtn"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onResetAdj(d.id)
-                }}
-              >
-                Reset floors to the generated design
+              <button className="linkbtn" onClick={(e) => { e.stopPropagation(); onResetAdj(d.id) }}>
+                Undo my floor changes
               </button>
             )}
 
-            <ul className="checks">
-              {d.checks.map((c) => (
-                <li key={c.id} className={c.off ? 'off' : c.pass ? 'ok' : 'no'}>
-                  <span className="ico" aria-hidden>{c.off ? '○' : c.pass ? '✓' : '✕'}</span>
-                  <div>
-                    <b>{c.label}</b>
-                    <small>{c.requirement}</small>
-                    <em>{c.off ? 'Rule switched off (what-if)' : c.actual}</em>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {list.length > 0 && (
+              <ul className="checks">
+                {list.map((c) => (
+                  <li key={c.id} className={c.off ? 'off' : c.pass ? 'ok' : 'no'}>
+                    <span className="ico" aria-hidden>{c.off ? '○' : c.pass ? '✓' : '✕'}</span>
+                    <div>
+                      <b>{c.label}</b>
+                      <small>{c.requirement}</small>
+                      <em>{c.off ? 'Rule switched off (what-if)' : c.actual}</em>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-            <button
-              className="linkbtn"
-              onClick={(e) => {
-                e.stopPropagation()
-                setOpen((o) => ({ ...o, [d.id]: !o[d.id] }))
-              }}
-            >
-              {open[d.id] ? 'Hide' : 'Show'} floor-by-floor areas
-            </button>
-            {open[d.id] && (
+            <div className="actions">
+              <button className="linkbtn" onClick={(e) => { e.stopPropagation(); setOpen((o) => ({ ...o, [d.id]: !o[d.id] })) }}>
+                {open[d.id] ? 'Hide the checklist' : 'Show the full checklist'}
+              </button>
+              <button className="linkbtn" onClick={(e) => { e.stopPropagation(); setTables((o) => ({ ...o, [d.id]: !o[d.id] })) }}>
+                {tables[d.id] ? 'Hide floor areas' : 'Show floor areas'}
+              </button>
+            </div>
+            {tables[d.id] && (
               <table className="floors">
                 <thead>
                   <tr><th>Floor</th><th>Top (m)</th><th>Area (m²)</th><th>Running total</th></tr>

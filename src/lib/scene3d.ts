@@ -13,23 +13,32 @@ class Buf {
   pos: number[] = []
   nor: number[] = []
   col: number[] = []
-  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c?: THREE.Color) {
+  uv: number[] = []
+  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c?: THREE.Color, u = 0.03, v = 0.03) {
     this.pos.push(x, z, -y)
     this.nor.push(nx, nz, -ny)
+    this.uv.push(u, v)
     if (c) this.col.push(c.r, c.g, c.b)
   }
   geometry(withColor: boolean): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
     if (withColor) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
     g.computeBoundingSphere()
     return g
   }
 }
 
-function addWalls(b: Buf, ring: Pt[], z0: number, z1: number, c?: THREE.Color) {
+const WIN_W = 3.6 // metres per window bay
+const WIN_H = 3.3 // metres per storey in the facade texture
+
+function addWalls(b: Buf, ring: Pt[], z0: number, z1: number, c?: THREE.Color, textured = false, storey = WIN_H) {
   const n = ring.length
+  const top = c
+  // darker toward the ground so buildings feel grounded
+  const low = c ? c.clone().multiplyScalar(0.72) : undefined
   for (let i = 0; i < n; i++) {
     const p = ring[i]
     const q = ring[(i + 1) % n]
@@ -39,13 +48,61 @@ function addWalls(b: Buf, ring: Pt[], z0: number, z1: number, c?: THREE.Color) {
     if (l < 1e-6) continue
     const nx = dy / l
     const ny = -dx / l
-    b.vert(p[0], p[1], z0, nx, ny, 0, c)
-    b.vert(q[0], q[1], z0, nx, ny, 0, c)
-    b.vert(q[0], q[1], z1, nx, ny, 0, c)
-    b.vert(p[0], p[1], z0, nx, ny, 0, c)
-    b.vert(q[0], q[1], z1, nx, ny, 0, c)
-    b.vert(p[0], p[1], z1, nx, ny, 0, c)
+    const bays = Math.max(1, Math.round(l / WIN_W))
+    const u0 = textured ? 0 : 0.03
+    const u1 = textured ? bays : 0.03
+    const v0 = textured ? z0 / storey : 0.03
+    const v1 = textured ? z1 / storey : 0.03
+    b.vert(p[0], p[1], z0, nx, ny, 0, low, u0, v0)
+    b.vert(q[0], q[1], z0, nx, ny, 0, low, u1, v0)
+    b.vert(q[0], q[1], z1, nx, ny, 0, top, u1, v1)
+    b.vert(p[0], p[1], z0, nx, ny, 0, low, u0, v0)
+    b.vert(q[0], q[1], z1, nx, ny, 0, top, u1, v1)
+    b.vert(p[0], p[1], z1, nx, ny, 0, top, u0, v1)
   }
+}
+
+/** One window bay per tile: pale wall, a glazed opening, a slab line. Roofs sample the plain corner. */
+function facadeTexture(): THREE.CanvasTexture {
+  const S = 128
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = S
+  const g = cv.getContext('2d')!
+  g.fillStyle = '#f4f6f6'
+  g.fillRect(0, 0, S, S)
+  // glazing
+  const grad = g.createLinearGradient(0, 22, 0, 108)
+  grad.addColorStop(0, '#8fa7b6')
+  grad.addColorStop(1, '#b9ccd8')
+  g.fillStyle = grad
+  g.fillRect(14, 22, 100, 86)
+  // mullion
+  g.fillStyle = 'rgba(255,255,255,0.55)'
+  g.fillRect(62, 22, 4, 86)
+  // slab edge
+  g.fillStyle = 'rgba(0,0,0,0.10)'
+  g.fillRect(0, S - 6, S, 6)
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+
+function skyTexture(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas')
+  cv.width = 8
+  cv.height = 256
+  const g = cv.getContext('2d')!
+  const grad = g.createLinearGradient(0, 0, 0, 256)
+  grad.addColorStop(0, '#7fa9cc')
+  grad.addColorStop(0.55, '#cfe0ea')
+  grad.addColorStop(1, '#eef2ee')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 8, 256)
+  const t = new THREE.CanvasTexture(cv)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
 }
 
 function addCap(b: Buf, poly: Polygon, z: number, c?: THREE.Color) {
@@ -107,28 +164,44 @@ export class Scene3D {
   private designGroup = new THREE.Group()
   private ground: THREE.Mesh
   private disposed = false
+  private facade: THREE.CanvasTexture
+  private sun = new THREE.DirectionalLight(0xfff1dc, 2.6)
   showSurroundings = true
 
   constructor(private el: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    this.renderer.setClearColor(0x0a1822)
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.05
     el.appendChild(this.renderer.domElement)
     this.renderer.domElement.style.display = 'block'
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 1, 8000)
+    this.facade = facadeTexture()
+    this.scene.background = skyTexture()
+    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 8000)
     this.camera.position.set(120, 140, 150)
-    this.scene.fog = new THREE.Fog(0x0a1822, 500, 2000)
+    this.scene.fog = new THREE.Fog(0xdde8ee, 650, 2300)
 
-    this.scene.add(new THREE.HemisphereLight(0xa9cfe2, 0x16303f, 1.05))
-    const sun = new THREE.DirectionalLight(0xfff0d8, 1.05)
-    sun.position.set(220, 400, 160)
-    this.scene.add(sun)
+    this.scene.add(new THREE.HemisphereLight(0xdcecf7, 0xb9b2a4, 1.25))
+    this.sun.position.set(-160, 260, 140)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    const sc = this.sun.shadow.camera
+    sc.left = sc.bottom = -260
+    sc.right = sc.top = 260
+    sc.near = 10
+    sc.far = 900
+    this.sun.shadow.bias = -0.0004
+    this.sun.shadow.normalBias = 0.6
+    this.scene.add(this.sun, this.sun.target)
 
     const g = new THREE.PlaneGeometry(9000, 9000)
     g.rotateX(-Math.PI / 2)
-    this.ground = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x0e2432 }))
+    this.ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xcfd5d1 }))
     this.ground.position.y = -0.05
+    this.ground.receiveShadow = true
     this.scene.add(this.ground)
     this.scene.add(this.plotGroup, this.envGroup, this.designGroup)
 
@@ -151,6 +224,11 @@ export class Scene3D {
       const moved = this.controls.update()
       if (this.dirty || moved) {
         this.dirty = false
+        // keep the shadow frustum centred on whatever the user is looking at
+        const t = this.controls.target
+        this.sun.target.position.copy(t)
+        this.sun.position.set(t.x - 160, 260, t.z + 140)
+        this.sun.target.updateMatrixWorld()
         this.renderer.render(this.scene, this.camera)
       }
     }
@@ -189,8 +267,9 @@ export class Scene3D {
     for (const r of site.roads) ribbon(roads, r.pts, Math.max(3, r.w), 0.04)
     const rm = new THREE.Mesh(
       roads.geometry(false),
-      new THREE.MeshBasicMaterial({ color: 0x1d3a4e, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
+      new THREE.MeshLambertMaterial({ color: 0x7f898e, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
     )
+    rm.receiveShadow = true
     this.scene.add(rm)
 
     // spatial chunks
@@ -206,18 +285,18 @@ export class Scene3D {
   private buildChunk(ch: Chunk, hidden: Set<number>) {
     const site = this.site!
     const buf = new Buf()
-    const cMeasured = new THREE.Color()
-    const cEst = new THREE.Color()
+    const c = new THREE.Color()
+    // a handful of calm, warm-to-cool neutrals, picked per building so blocks read as separate
+    const TONES = [0xf1ece4, 0xe9e6e1, 0xdfe5ea, 0xece4da, 0xe3e3df, 0xd9e0e4]
     for (const id of ch.ids) {
       if (hidden.has(id)) continue
       const b = site.buildings[id]
       if (b.ring.length < 3) continue
-      const shade = 0.72 + Math.min(0.22, b.h / 200)
-      cMeasured.setRGB(0.34 * shade + 0.04, 0.45 * shade + 0.05, 0.56 * shade + 0.06)
-      cEst.setRGB(0.27 * shade + 0.04, 0.36 * shade + 0.05, 0.45 * shade + 0.06)
-      const c = b.est ? cEst : cMeasured
-      addWalls(buf, b.ring, 0, b.h, c)
-      addCap(buf, [b.ring], b.h, c)
+      c.setHex(TONES[(id * 7 + 3) % TONES.length])
+      if (b.est) c.multiplyScalar(0.94)
+      const roof = c.clone().multiplyScalar(0.88)
+      addWalls(buf, b.ring, 0, b.h, c, true)
+      addCap(buf, [b.ring], b.h, roof)
     }
     if (ch.mesh) {
       ch.mesh.geometry.dispose()
@@ -227,8 +306,10 @@ export class Scene3D {
     if (buf.pos.length === 0) return
     const mesh = new THREE.Mesh(
       buf.geometry(true),
-      new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      new THREE.MeshLambertMaterial({ vertexColors: true, map: this.facade, side: THREE.DoubleSide }),
     )
+    mesh.castShadow = true
+    mesh.receiveShadow = true
     mesh.visible = this.showSurroundings
     ch.mesh = mesh
     this.scene.add(mesh)
@@ -264,12 +345,12 @@ export class Scene3D {
     this.plotGroup.add(
       new THREE.Mesh(
         fill.geometry(false),
-        new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
       ),
     )
     const line = new Buf()
     ribbon(line, ring, 0.7, 0.16, true)
-    this.plotGroup.add(new THREE.Mesh(line.geometry(false), new THREE.MeshBasicMaterial({ color: 0x5eead4, side: THREE.DoubleSide })))
+    this.plotGroup.add(new THREE.Mesh(line.geometry(false), new THREE.MeshBasicMaterial({ color: 0x0d9488, side: THREE.DoubleSide })))
     const road = new Buf()
     for (const e of roadEdges) {
       const a = ring[e]
@@ -283,7 +364,7 @@ export class Scene3D {
 
   // ------------------------------------------------------------------------------------- envelope
 
-  setEnvelope(slices: Slice[] | null, floorH: number, color = 0x2dd4bf) {
+  setEnvelope(slices: Slice[] | null, floorH: number, color = 0x14b8a6) {
     this.clear(this.envGroup)
     if (!slices || slices.length === 0) {
       this.invalidate()
@@ -317,18 +398,18 @@ export class Scene3D {
     this.envGroup.add(
       new THREE.Mesh(
         walls.geometry(false),
-        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
       ),
     )
     this.envGroup.add(
       new THREE.Mesh(
         roofs.geometry(false),
-        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }),
       ),
     )
     const lg = new THREE.BufferGeometry()
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
-    this.envGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.6 })))
+    this.envGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.75 })))
     this.invalidate()
   }
 
@@ -342,30 +423,33 @@ export class Scene3D {
     }
     const h = floors * floorH
     const body = new Buf()
-    const lines: number[] = []
+    const roof = new Buf()
+    const crown: number[] = []
     for (const p of footprint) {
-      for (const r of p) addWalls(body, r as Pt[], 0, h)
-      addCap(body, p, h)
-      for (let f = 1; f <= floors; f++) {
-        const z = f * floorH
-        for (const r of p) {
-          for (let k = 0; k < r.length; k++) {
-            const a = r[k]
-            const b = r[(k + 1) % r.length]
-            lines.push(a[0], z, -a[1], b[0], z, -b[1])
-          }
+      for (const r of p) {
+        addWalls(body, r as Pt[], 0, h, undefined, true, floorH)
+        for (let k = 0; k < r.length; k++) {
+          const a = r[k]
+          const b = r[(k + 1) % r.length]
+          crown.push(a[0], h + 0.05, -a[1], b[0], h + 0.05, -b[1])
         }
       }
+      addCap(roof, p, h)
     }
-    this.designGroup.add(
-      new THREE.Mesh(
-        body.geometry(false),
-        new THREE.MeshLambertMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
-      ),
+    const tint = new THREE.Color(color)
+    const walls = new THREE.Mesh(
+      body.geometry(false),
+      new THREE.MeshStandardMaterial({ color: tint, map: this.facade, roughness: 0.38, metalness: 0.12, side: THREE.DoubleSide }),
     )
+    walls.castShadow = true
+    walls.receiveShadow = true
+    this.designGroup.add(walls)
+    const top = new THREE.Mesh(roof.geometry(false), new THREE.MeshStandardMaterial({ color: tint.clone().multiplyScalar(0.8), roughness: 0.7, side: THREE.DoubleSide }))
+    top.castShadow = true
+    this.designGroup.add(top)
     const lg = new THREE.BufferGeometry()
-    lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
-    this.designGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })))
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(crown, 3))
+    this.designGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xffffff })))
     this.invalidate()
   }
 

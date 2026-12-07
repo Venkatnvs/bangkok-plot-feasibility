@@ -99,7 +99,7 @@ export function MapView(props: MapProps) {
     ro.observe(host.current!)
     map.on('dragstart', () => (userMoved.current = true))
     map.on('wheel', () => (userMoved.current = true))
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
 
     map.on('load', () => {
       for (const id of ['plot', 'edges', 'verts', 'mids', 'draft']) map.addSource(id, { type: 'geojson', data: empty() })
@@ -284,7 +284,7 @@ export function MapView(props: MapProps) {
     const ll = pl.map((p) => toLonLat(p[0], p[1]))
     const b = new maplibregl.LngLatBounds(ll[0], ll[0])
     ll.forEach((c) => b.extend(c))
-    map.fitBounds(b, { padding: 70, maxZoom: 19, duration: animate ? 500 : 0 })
+    map.fitBounds(b, { padding: { top: 150, bottom: 90, left: window.innerWidth >= 1024 ? 340 : 40, right: 40 }, maxZoom: 18, duration: animate ? 500 : 0 })
   }
 
   function sync() {

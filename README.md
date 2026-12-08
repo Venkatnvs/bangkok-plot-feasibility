@@ -13,7 +13,7 @@ Zone covered: **ย.9 (very-high-density residential, Thonglor / Watthana)**. Bu
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # 42 unit tests for the rules and geometry engine
+npm test          # 61 unit tests for the rules and geometry engine
 npm run build     # static site in dist/
 ```
 
@@ -48,6 +48,8 @@ See `RESEARCH.md` for clause-by-clause sources. In short:
 - **Offices** over 10,000 m² need a road of 16 m or more, or a station within 500 m.
 
 The envelope is computed floor by floor: each floor slice is the plot minus the setback strips, clipped by the height slope. Concept designs are searched over floor count and footprint inset, then evaluated by an independent checker, so the +/− floor steppers can make a check fail honestly.
+
+Floor area and open space show on the same shape: floors the floor area limit pays for are drawn solid and the rest faint, the ground that must stay open is green, and floors are cut back if they would cover it. Where fewer than two massings fit, a shorter version of the best one is added.
 
 ## Assumptions and limits (stated, not hidden)
 

@@ -364,25 +364,36 @@ export class Scene3D {
 
   // ------------------------------------------------------------------------------------- envelope
 
-  setEnvelope(slices: Slice[] | null, floorH: number, color = 0x14b8a6) {
+  /**
+   * Floors paid for by the floor area limit are drawn solid; the rest of the allowed shape stays faint.
+   * `open` is the ground that must be left clear.
+   */
+  setEnvelope(slices: Slice[] | null, floorH: number, solidFloors = Infinity, open: MultiPolygon = [], color = 0x14b8a6) {
     this.clear(this.envGroup)
     if (!slices || slices.length === 0) {
       this.invalidate()
       return
     }
     const walls = new Buf()
+    const faint = new Buf()
     const roofs = new Buf()
     const lines: number[] = []
+    const capLine: number[] = []
+    const ground = new Buf()
+    for (const p of open) addCap(ground, p, 0.3)
+    if (ground.pos.length)
+      this.envGroup.add(new THREE.Mesh(ground.geometry(false), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.75, side: THREE.DoubleSide })))
     for (let i = 0; i < slices.length; i++) {
       const s = slices[i]
       const z0 = i * floorH
       const z1 = (i + 1) * floorH
       for (const r of ringsOf(s.geom)) {
-        addWalls(walls, r, z0, z1)
+        addWalls(i < solidFloors ? walls : faint, r, z0, z1)
         for (let k = 0; k < r.length; k++) {
           const p = r[k]
           const q = r[(k + 1) % r.length]
           lines.push(p[0], z1, -p[1], q[0], z1, -q[1])
+          if (i === solidFloors - 1 && solidFloors < slices.length) capLine.push(p[0], z1 + 0.2, -p[1], q[0], z1 + 0.2, -q[1])
         }
       }
       let exposed: MultiPolygon = s.geom
@@ -398,9 +409,18 @@ export class Scene3D {
     this.envGroup.add(
       new THREE.Mesh(
         walls.geometry(false),
-        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
       ),
     )
+    this.envGroup.add(
+      new THREE.Mesh(
+        faint.geometry(false),
+        new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }),
+      ),
+    )
+    const cg = new THREE.BufferGeometry()
+    cg.setAttribute('position', new THREE.Float32BufferAttribute(capLine, 3))
+    this.envGroup.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xffffff })))
     this.envGroup.add(
       new THREE.Mesh(
         roofs.geometry(false),

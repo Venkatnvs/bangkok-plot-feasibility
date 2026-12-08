@@ -12,6 +12,8 @@ interface Props {
   roadEdges: number[]
   envelope: Slice[] | null
   envFloorH: number
+  solidFloors: number
+  openGround: MultiPolygon
   showEnvelope: boolean
   design: { footprint: MultiPolygon; floors: number; floorH: number; color: string } | null
   showSurroundings: boolean
@@ -43,8 +45,8 @@ export function Scene3DView(p: Props) {
   }, [p.plot, p.valid, p.roadEdges, p.site])
 
   useEffect(() => {
-    scene.current?.setEnvelope(p.showEnvelope ? p.envelope : null, p.envFloorH)
-  }, [p.envelope, p.envFloorH, p.showEnvelope])
+    scene.current?.setEnvelope(p.showEnvelope ? p.envelope : null, p.envFloorH, p.solidFloors, p.openGround)
+  }, [p.envelope, p.envFloorH, p.showEnvelope, p.solidFloors, p.openGround])
 
   useEffect(() => {
     const d = p.design

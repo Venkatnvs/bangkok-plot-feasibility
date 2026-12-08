@@ -7,10 +7,11 @@ import { Guide, type GuideMessage } from './components/Guide'
 import { Panel, RulesDrawer } from './components/Panel'
 import { DesignDock, DesignDetail } from './components/Designs'
 import { analyze, buildRules } from './engine/analyze'
-import { ALL_ON, TYPES, type BuildingType, type Toggles } from './engine/rules'
+import { ALL_ON, TYPES, ZONE, type BuildingType, type Toggles } from './engine/rules'
 import type { Frontage } from './engine/envelope'
 import { centroid, type Pt } from './engine/geometry'
 import { fmt, gfaCap } from './engine/designs'
+import { fitSlices, floorsWithinCap, maxPlate, openBand } from './engine/limits'
 import { loadSite, roadForEdge, roadThroughPlot, insideBbox, type Site } from './lib/site'
 import { toLonLat } from './lib/proj'
 import { DEFAULT_PLOT, DEFAULT_ROAD_WIDTH, insertVertex, orientCCW, removeVertex } from './lib/plotops'
@@ -114,6 +115,14 @@ export function App() {
 
   const crossing = useMemo(() => (site && an.valid ? roadThroughPlot(site, dPlot) : null), [site, an, dPlot])
   const crossingName = crossing ? crossing.name || 'A street' : ''
+
+  // floor area and open space also shape what is drawn
+  const limits = useMemo(() => {
+    if (!an.ctx || !env) return { slices: null, solid: 0, open: [] }
+    const plate = maxPlate(an.ctx, env.regime)
+    const slices = fitSlices(env.slices, plate)
+    return { slices, solid: floorsWithinCap(slices, gfaCap(an.ctx, env.regime)), open: openBand(an.ctx.ring, an.ctx.A - plate) }
+  }, [an, env])
 
   // ---- shareable URL
   useEffect(() => {
@@ -256,9 +265,9 @@ export function App() {
       : { title: 'Your quick answer', text: 'No building fits yet. Let me show you why.' },
     { title: 'This is your land', text: `${fmt(an.area)} m², shown among the real buildings around it. The orange side faces a ${fmt(road, 1)} m road.` },
     hasAnswer
-      ? { title: 'The teal shape is your limit', text: `You may build inside it, never outside: up to ${env!.maxFloors} floors, ${fmt(env!.maxHeight, 0)} m tall.` }
+      ? { title: 'The teal shape is your limit', text: `Build inside it, never outside, up to ${env!.maxFloors} floors. The solid part is how much floor area you actually get.` }
       : { title: 'Nothing fits yet', text: an.error ?? 'Mark the street side, or try a bigger plot.' },
-    { title: 'Why it has that shape', text: 'The rules keep gaps from your edges, and a narrow road means a lower building. A wider road lets you go higher.' },
+    { title: 'Why it has that shape', text: 'The rules keep gaps from your edges, the green ground stays open, and a wider road lets you go higher.' },
     design
       ? { title: `It follows the rules`, text: `This is the ${design.name.split(' · ')[0].toLowerCase()} design. It passes ${passed} of ${total} checks; the full list shows when you finish.` }
       : { title: 'No design fits', text: an.noDesignReason ?? 'Try a bigger plot or a wider road.' },
@@ -312,7 +321,9 @@ export function App() {
             plot={plot}
             valid={an.valid}
             roadEdges={roadEdges}
-            envelope={env?.slices ?? null}
+            envelope={limits.slices}
+            solidFloors={limits.solid}
+            openGround={limits.open}
             envFloorH={TYPES[dType].floorH}
             showEnvelope={touring ? tour >= 2 : showEnv}
             design={touring && tour >= 1 && tour <= 3 ? null : designView}
@@ -356,7 +367,7 @@ export function App() {
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-mint-300 to-mint-600 text-night-950 shadow-glow"><Building2 size={19} strokeWidth={2.2} /></span>
           <div className="leading-none">
             <h1 className="font-display text-[22px] font-normal">What can I build here?</h1>
-            <p className="mt-1 text-[11.5px] text-mute">Thonglor, Bangkok</p>
+            <p className="mt-1 text-[11.5px] text-mute">Thonglor, Bangkok · <span className="font-semibold text-mint-400" title={ZONE.label}>Zone ย.9</span></p>
           </div>
         </div>
 
@@ -389,13 +400,13 @@ export function App() {
           ) : hasAnswer ? (
             <div className="flex items-center divide-x divide-white/10">
               <div className="flex items-baseline gap-2.5 pr-5">
-                <span className="text-[12px] text-mute">You can build up to</span>
+                <span className="text-[12px] text-mute">Tallest allowed</span>
                 <strong className="font-display text-[34px] font-normal leading-none text-mint-400">{env!.maxFloors} floors</strong>
               </div>
               {[
                 [`${fmt(env!.maxHeight, 0)} m`, 'tall'],
-                [`${cap > 0 && isFinite(cap) ? fmt(cap) : '–'} m²`, 'floor area'],
-                [`${fmt(env!.baseArea)} m²`, 'footprint'],
+                [`${cap > 0 && isFinite(cap) ? fmt(cap) : '–'} m²`, 'max floor area'],
+                [`${fmt(limits.slices?.[0]?.area ?? env!.baseArea)} m²`, 'max footprint'],
               ].map(([v, l]) => (
                 <div key={l} className="flex flex-col px-4 leading-tight">
                   <b className="text-[15px] tabular-nums">{v}</b>
@@ -450,6 +461,14 @@ export function App() {
         <button aria-pressed={showSurr} className={toolBtn(showSurr)} onClick={() => setShowSurr(!showSurr)}><LayoutGrid size={13} />Neighbours</button>
         <button className={toolBtn(false)} onClick={() => setFocusKey((k) => k + 1)}><Crosshair size={13} />Re-centre</button>
       </div>}
+
+      {is3d && showEnv && hasAnswer && !crossing && (
+        <div className="glass z-10 flex items-center gap-3 rounded-full px-3 py-1 text-[11px] text-mute lg:absolute lg:left-1/2 lg:top-[126px] lg:-translate-x-1/2 lg:whitespace-nowrap max-lg:order-3">
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-mint-600" />Solid: floor area you may build</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm border border-mint-600/70 bg-mint-600/20" />Faint: where it may go</span>
+          {limits.open.length > 0 && <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-green-400" />Keep open</span>}
+        </div>
+      )}
 
       {is3d && <DesignDock className="z-10 lg:absolute lg:bottom-3.5 lg:left-[318px] lg:right-[356px] max-lg:order-5" designs={an.designs} selected={design?.id ?? ''} noDesignReason={an.noDesignReason} onSelect={setSelected} />}
 

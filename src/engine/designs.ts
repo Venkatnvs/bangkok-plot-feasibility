@@ -205,7 +205,7 @@ export function evaluate(
     id: 'planted',
     label: 'Planted open space',
     requirement: '≥ 50% of open space permeable and planted',
-    actual: `${fmt(provided * ZONE.permeableShare)} m² planted (design assumes 50%)`,
+    actual: `${fmt(provided * ZONE.permeableShare)} m² must be planted (assumed in this concept, not drawn)`,
     pass: true,
     source: SRC.zoneOsr,
   })
@@ -268,7 +268,8 @@ export function evaluate(
 // ---------------------------------------------------------------------------------------------
 // Generation
 
-const R_GRID = [0, 1.5, 3, 4.5, 6, 8, 10, 13, 17, 22, 28]
+// the large steps let very big plots shrink their floor plates enough to meet the floor area caps
+const R_GRID = [0, 1.5, 3, 4.5, 6, 8, 10, 13, 17, 22, 28, 35, 43, 52, 62, 75, 90, 110, 135, 165]
 
 function cleanPieces(mp: MultiPolygon, minArea = 100): MultiPolygon {
   return mp.filter((p) => polygonArea(p) >= minArea)
@@ -300,7 +301,7 @@ function search(
       if (a / ctx.A > o.maxCoverage + 1e-9) continue
       const req = requiredOpenSpace(ctx.type, env.regime, ctx.A, gfa, a, ctx.tg)
       if (ctx.A - a < req.required - 1e-6) continue
-      if (multiArea(erode(T, 4)) < 1) continue // plate at least ~8 m wide
+      if (multiArea(erode(T, 2.9)) < 1) continue // plate at least ~6 m wide
       if (!best || gfa > best.gfa) best = { floors: N, r, footprint: T, gfa }
       break
     }
@@ -402,6 +403,24 @@ export function generateDesigns(ctx: Ctx): Design[] {
           compact.floors,
         ),
       )
+    }
+  }
+  // The owner should always have a choice: add shorter versions of what fits until there are two.
+  const base = out[0]
+  if (out.length === 1 && base) {
+    for (const share of [0.6, 0.75, 0.5, 0.35]) {
+      const floors = Math.max(1, Math.round(base.floors * share))
+      if (floors === base.floors) continue
+      const alt = evaluate(
+        ctx,
+        { id: 'shorter', name: 'Shorter option · lower build cost', blurb: 'Same floor plate with fewer floors.', color: COLORS.compact },
+        base.footprint,
+        floors,
+      )
+      if (alt.compliant) {
+        out.push(alt)
+        break
+      }
     }
   }
   return out

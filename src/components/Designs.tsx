@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, CircleAlert, ListChecks, Rows3, RotateCcw } from 'lucide-react'
+import { Check, CircleAlert, LayoutPanelTop, ListChecks, Rows3, RotateCcw } from 'lucide-react'
 import { fmt, type Design } from '../engine/designs'
 import { Stepper, cx } from './ui'
 
@@ -26,7 +26,12 @@ export function DesignDock({ designs, selected, noDesignReason, onSelect, classN
     )
   }
   return (
-    <div role="tablist" aria-label="Concept designs" className={cx('scroll-fine flex gap-2.5 overflow-x-auto p-1', className)}>
+    <div className={cx('flex flex-col items-center', className)}>
+      <p className="mb-0.5 flex items-center gap-2 rounded-full bg-mint-400 px-3.5 py-1 text-[12.5px] font-bold text-night-950 shadow-glow">
+        <LayoutPanelTop size={14} />
+        {designs.length} building designs fit your plot. Click one to compare
+      </p>
+    <div role="tablist" aria-label="Concept designs" className="scroll-fine flex w-full gap-2.5 overflow-x-auto p-1">
       {designs.map((d) => {
         const f = failCount(d)
         const sel = d.id === selected
@@ -44,7 +49,7 @@ export function DesignDock({ designs, selected, noDesignReason, onSelect, classN
           >
             <span className="absolute inset-y-0 left-0 w-1 bg-[var(--dc)] opacity-80" />
             <span className="min-w-0 flex-1 pl-1">
-              <b className="block truncate text-[13px] leading-tight">{d.name}</b>
+              <b className="block truncate text-[13px] leading-tight">{d.name.split(' · ')[0]}</b>
               <small className="text-[11.5px] text-mute">{d.floors} floors · {fmt(d.gfa)} m²</small>
             </span>
             <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11.5px] font-extrabold', f ? 'bg-bad/20 text-bad' : 'bg-ok/18 text-ok')}>
@@ -53,6 +58,7 @@ export function DesignDock({ designs, selected, noDesignReason, onSelect, classN
           </button>
         )
       })}
+    </div>
     </div>
   )
 }

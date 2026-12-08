@@ -53,6 +53,8 @@ Floor area and open space show on the same shape: floors the floor area limit pa
 
 ## Assumptions and limits (stated, not hidden)
 
+- The green strip shows **how much** ground must stay open, not where. The rules fix the amount; it is drawn around the edge because setbacks already keep that ground clear.
+- Concept floor plates are at least about 6 m wide, enough for one row of rooms and a corridor. This is a design assumption, not a legal minimum, and it lets narrow plots get an option.
 - If a mapped street runs through the drawn plot, the answer is replaced by a warning. Private lanes and footpaths are ignored, and OSM can be incomplete, so this is not a title or boundary check.
 - No official ย.9 zone-map polygons were available, so the whole data area is treated as ย.9. The zone is a fixed assumption, not detected from the drawn plot.
 - The road width is a user input (default taken from the OpenStreetMap drawn width). OSM carries no legal right-of-way width. Confirm it on site.

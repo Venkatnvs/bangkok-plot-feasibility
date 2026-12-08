@@ -466,7 +466,7 @@ export function App() {
         <div className="glass z-10 flex items-center gap-3 rounded-full px-3 py-1 text-[11px] text-mute lg:absolute lg:left-1/2 lg:top-[126px] lg:-translate-x-1/2 lg:whitespace-nowrap max-lg:order-3">
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-mint-600" />Solid: floor area you may build</span>
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm border border-mint-600/70 bg-mint-600/20" />Faint: where it may go</span>
-          {limits.open.length > 0 && <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-green-400" />Keep open</span>}
+          {limits.open.length > 0 && <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-green-400" />Ground to keep open (you choose where)</span>}
         </div>
       )}
 

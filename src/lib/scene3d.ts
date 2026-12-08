@@ -252,7 +252,7 @@ export class Scene3D {
 
   /** Frame a point on the ground from a pleasant oblique angle. */
   focus(c: Pt, radius: number) {
-    const dist = Math.max(120, radius * 3.4)
+    const dist = Math.max(115, radius * 3.4)
     this.controls.target.set(c[0], 10, -c[1])
     this.camera.position.set(c[0] + dist * 0.55, dist * 0.62, -c[1] + dist * 0.8)
     this.controls.update()

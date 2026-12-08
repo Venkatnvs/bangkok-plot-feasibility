@@ -247,13 +247,16 @@ export function App() {
   const passed = design ? design.checks.filter((c) => !c.off && c.pass).length : 0
   const total = design ? design.checks.filter((c) => !c.off).length : 0
   const TOUR: GuideMessage[] = [
+    design
+      ? { title: 'Your quick answer', text: `You could build this: ${design.floors} floors and ${fmt(design.gfa)} m² of floor space. Now let me show you why.` }
+      : { title: 'Your quick answer', text: 'No building fits yet. Let me show you why.' },
     { title: 'This is your land', text: `${fmt(an.area)} m², shown among the real buildings around it. The orange side faces a ${fmt(road, 1)} m road.` },
     hasAnswer
       ? { title: 'The teal shape is your limit', text: `You may build inside it, never outside: up to ${env!.maxFloors} floors, ${fmt(env!.maxHeight, 0)} m tall.` }
       : { title: 'Nothing fits yet', text: an.error ?? 'Mark the street side, or try a bigger plot.' },
     { title: 'Why it has that shape', text: 'The rules keep gaps from your edges, and a narrow road means a lower building. A wider road lets you go higher.' },
     design
-      ? { title: `One idea: ${design.name}`, text: `${design.floors} floors and ${fmt(design.gfa)} m² of floor space. It passes ${passed} of ${total} checks; the full list shows when you finish.` }
+      ? { title: `It follows the rules`, text: `This is the ${design.name.split(' · ')[0].toLowerCase()} design. It passes ${passed} of ${total} checks; the full list shows when you finish.` }
       : { title: 'No design fits', text: an.noDesignReason ?? 'Try a bigger plot or a wider road.' },
     { title: 'Your turn', text: 'Pick another design below, switch condo or office, or draw a different plot.' },
   ]
@@ -283,7 +286,7 @@ export function App() {
       ],
     }
   } else {
-    guide = { title: 'Need a walkthrough?', text: 'I can explain this building in five short steps.', actions: [{ label: 'Start', onClick: startTour, primary: true }] }
+    guide = { title: 'Need a walkthrough?', text: 'I can explain this building in a few short steps.', actions: [{ label: 'Start', onClick: startTour, primary: true }] }
   }
 
   const stage = 'absolute inset-0 transition-opacity duration-300 bg-night-800'
@@ -305,11 +308,12 @@ export function App() {
             roadEdges={roadEdges}
             envelope={env?.slices ?? null}
             envFloorH={TYPES[dType].floorH}
-            showEnvelope={touring ? tour > 0 : showEnv}
-            design={touring && tour < 3 ? null : designView}
+            showEnvelope={touring ? tour >= 2 : showEnv}
+            design={touring && tour >= 1 && tour <= 3 ? null : designView}
             showSurroundings={showSurr}
             focusKey={focusKey}
             center={center}
+            radius={Math.min(100, Math.max((env?.maxHeight ?? 0) * 0.75, Math.sqrt(an.area || 0) * 1.6))}
           />
           {!site && !siteErr && (
             <div className="absolute inset-0 z-[4] grid place-items-center bg-night-900/80 text-[13px] font-semibold text-mute">

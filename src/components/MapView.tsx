@@ -191,6 +191,32 @@ export function MapView(props: MapProps) {
         map.getCanvas().style.cursor = ''
       }
       map.on('mouseup', endDrag)
+
+      // fingers: the same dragging as the mouse, with a bigger area to catch a dot
+      const dotAt = (pt: maplibregl.Point, layer: string) =>
+        map.queryRenderedFeatures([[pt.x - 16, pt.y - 16], [pt.x + 16, pt.y + 16]], { layers: [layer] })[0]
+      map.on('touchstart', (e) => {
+        if (P.current.mode !== 'edit' || e.points.length !== 1) return
+        const v = dotAt(e.point, 'verts')
+        const m = v ? null : dotAt(e.point, 'mids')
+        if (!v && !m) return
+        e.preventDefault()
+        if (v) return startDrag(v.properties!.idx as number)
+        const edge = m!.properties!.idx as number
+        const a = P.current.plot[edge]
+        const b = P.current.plot[(edge + 1) % P.current.plot.length]
+        P.current.onInsert(edge, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+        startDrag(edge + 1)
+      })
+      map.on('touchmove', (e) => {
+        if (!drag.current) return
+        e.preventDefault()
+        const ring = P.current.plot.map((p) => [p[0], p[1]] as Pt)
+        ring[drag.current.idx] = toLocal(e.lngLat.lng, e.lngLat.lat)
+        queue(ring)
+      })
+      map.on('touchend', endDrag)
+      map.on('touchcancel', endDrag)
       map.getCanvas().addEventListener('mouseleave', endDrag)
 
       map.on('dblclick', 'verts', (e) => {
@@ -291,7 +317,7 @@ export function MapView(props: MapProps) {
     const ll = pl.map((p) => toLonLat(p[0], p[1]))
     const b = new maplibregl.LngLatBounds(ll[0], ll[0])
     ll.forEach((c) => b.extend(c))
-    map.fitBounds(b, { padding: { top: 150, bottom: 90, left: window.innerWidth >= 1024 ? 340 : 40, right: 40 }, maxZoom: 18, duration: animate ? 500 : 0 })
+    map.fitBounds(b, { padding: { top: 150, bottom: 90, left: window.innerWidth >= 1024 ? 340 : 40, right: 40, ...(window.innerWidth >= 1024 ? {} : { top: 40, bottom: 50 }) }, maxZoom: 18, duration: animate ? 500 : 0 })
   }
 
   function sync() {

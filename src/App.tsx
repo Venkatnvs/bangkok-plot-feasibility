@@ -313,8 +313,8 @@ export function App() {
     )
 
   return (
-    <div className={cx('relative h-full overflow-hidden max-lg:flex max-lg:h-auto max-lg:min-h-full max-lg:flex-col max-lg:gap-3 max-lg:overflow-visible max-lg:p-3', stale && '[&_.scene-host]:opacity-95')}>
-      <div className="absolute inset-0 z-[1] overflow-hidden max-lg:relative max-lg:inset-auto max-lg:order-2 max-lg:h-[62vh] max-lg:rounded-2xl">
+    <div className={cx('relative h-full overflow-hidden max-lg:flex max-lg:h-auto max-lg:min-h-full max-lg:flex-col max-lg:gap-2 max-lg:overflow-visible max-lg:p-2 max-lg:pb-24', stale && '[&_.scene-host]:opacity-95')}>
+      <div className="absolute inset-0 z-[1] overflow-hidden max-lg:relative max-lg:inset-auto max-lg:order-3 max-lg:h-[48vh] max-lg:shrink-0 max-lg:rounded-2xl">
         <div className={cx(stage, show(is3d))}>
           <Scene3DView
             site={site}
@@ -362,17 +362,17 @@ export function App() {
         </div>
       </div>
 
-      <header className="z-10 flex flex-wrap items-center gap-3 lg:absolute lg:inset-x-3.5 lg:top-3.5 max-lg:order-1">
-        <div className="glass flex items-center gap-2.5 rounded-2xl py-1.5 pl-1.5 pr-4">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-mint-300 to-mint-600 text-night-950 shadow-glow"><Building2 size={19} strokeWidth={2.2} /></span>
+      <header className="z-10 flex flex-wrap items-center gap-3 max-lg:gap-2 lg:absolute lg:inset-x-3.5 lg:top-3.5 max-lg:order-1">
+        <div className="glass flex items-center gap-2.5 rounded-2xl py-1.5 pl-1.5 pr-4 max-sm:min-w-0 max-sm:flex-1 max-sm:gap-2 max-sm:pr-2">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-mint-300 to-mint-600 text-night-950 shadow-glow"><Building2 size={19} strokeWidth={2.2} /></span>
           <div className="leading-none">
-            <h1 className="font-display text-[22px] font-normal">What can I build here?</h1>
-            <p className="mt-1 text-[11.5px] text-mute">Thonglor, Bangkok · <span className="font-semibold text-mint-400" title={ZONE.label}>Zone ย.9</span></p>
+            <h1 className="font-display text-[22px] font-normal max-sm:text-[17px]">What can I build here?</h1>
+            <p className="mt-1 text-[11.5px] text-mute max-sm:text-[10.5px]">Thonglor, Bangkok · <span className="font-semibold text-mint-400" title={ZONE.label}>Zone ย.9</span></p>
           </div>
         </div>
 
         <div role="tablist" aria-label="View" className="glass relative flex items-center rounded-2xl p-1 lg:absolute lg:left-1/2 lg:-translate-x-1/2 max-lg:order-last max-lg:basis-full">
-          <span aria-hidden className={cx('absolute inset-y-1 w-[calc(50%-4px)] rounded-xl bg-mint-400 shadow-glow transition-transform duration-300 ease-out', is3d ? 'translate-x-[calc(100%+0px)]' : 'translate-x-0')} />
+          <span aria-hidden className={cx('absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-mint-400 shadow-glow transition-transform duration-300 ease-out', is3d ? 'translate-x-[calc(100%+0px)]' : 'translate-x-0')} />
           {([['map', 'Plot map', MapIcon], ['3d', '3D model', Box]] as const).map(([k, label, Icon]) => (
             <button
               key={k}
@@ -387,19 +387,19 @@ export function App() {
           ))}
         </div>
 
-        <div className="glass ml-auto flex items-center gap-1 rounded-2xl p-1.5">
-          <Button size="sm" variant="ghost" icon={<CircleHelp size={14} />} onClick={() => { setTour(null); setIntro(true); openGuide() }}>How it works</Button>
-          <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={reset}>Start over</Button>
-          <Button size="sm" variant="solid" icon={copied ? <Check size={14} strokeWidth={3} /> : <Share2 size={14} />} onClick={share}>{copied ? 'Copied' : 'Share'}</Button>
+        <div className="glass ml-auto flex items-center gap-1 rounded-2xl p-1.5 max-sm:gap-0 max-sm:p-1">
+          <Button size="sm" variant="ghost" icon={<CircleHelp size={14} />} onClick={() => { setTour(null); setIntro(true); openGuide() }} aria-label="How it works"><span className="max-sm:hidden">How it works</span></Button>
+          <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={reset} aria-label="Start over"><span className="max-sm:hidden">Start over</span></Button>
+          <Button size="sm" variant="solid" icon={copied ? <Check size={14} strokeWidth={3} /> : <Share2 size={14} />} onClick={share} aria-label="Share"><span className="max-sm:hidden">{copied ? 'Copied' : 'Share'}</span></Button>
         </div>
       </header>
 
-        <div aria-live="polite" className="glass z-10 flex min-h-[50px] items-center justify-center rounded-2xl px-5 py-1.5 lg:absolute lg:left-1/2 lg:top-[70px] lg:-translate-x-1/2 max-lg:order-3">
+        <div aria-live="polite" className="glass z-10 flex min-h-[50px] items-center justify-center rounded-2xl px-5 py-1.5 lg:absolute lg:left-1/2 lg:top-[70px] lg:-translate-x-1/2 max-lg:order-2 max-lg:px-2">
           {crossing ? (
             <span className="text-[13px] font-semibold text-warn">{crossingName} runs through your plot. Draw only your own land.</span>
           ) : hasAnswer ? (
-            <div className="flex items-center divide-x divide-white/10">
-              <div className="flex items-baseline gap-2.5 pr-5">
+            <div className="flex items-center divide-x divide-white/10 max-sm:w-full max-sm:flex-wrap max-sm:justify-center max-sm:divide-x-0">
+              <div className="flex items-baseline gap-2.5 pr-5 max-sm:w-full max-sm:justify-center max-sm:pr-0">
                 <span className="text-[12px] text-mute">Tallest allowed</span>
                 <strong className="font-display text-[34px] font-normal leading-none text-mint-400">{env!.maxFloors} floors</strong>
               </div>
@@ -408,7 +408,7 @@ export function App() {
                 [`${cap > 0 && isFinite(cap) ? fmt(cap) : '–'} m²`, 'max floor area'],
                 [`${fmt(limits.slices?.[0]?.area ?? env!.baseArea)} m²`, 'max footprint'],
               ].map(([v, l]) => (
-                <div key={l} className="flex flex-col px-4 leading-tight">
+                <div key={l} className="flex flex-col px-4 leading-tight max-sm:flex-1 max-sm:items-center max-sm:whitespace-nowrap max-sm:px-1">
                   <b className="text-[15px] tabular-nums">{v}</b>
                   <span className="text-[11px] text-mute">{l}</span>
                 </div>
@@ -421,7 +421,7 @@ export function App() {
 
 
       <Panel
-        className="z-10 lg:absolute lg:bottom-3.5 lg:left-3.5 lg:top-[70px] lg:w-[292px] max-lg:order-4"
+        className="z-10 lg:absolute lg:bottom-3.5 lg:left-3.5 lg:top-[70px] lg:w-[292px] max-lg:order-7"
         area={an.area}
         error={an.error}
         mode={mode}
@@ -456,26 +456,26 @@ export function App() {
         onReset={() => design && setFloorAdj((a) => ({ ...a, [design.id]: 0 }))}
       />}
 
-      {is3d && <div className="glass z-10 flex items-center gap-1.5 rounded-2xl p-1.5 lg:absolute lg:bottom-3.5 lg:right-3.5 max-lg:order-3 max-lg:flex-wrap">
+      {is3d && <div className="glass z-10 flex items-center gap-1.5 rounded-2xl p-1.5 lg:absolute lg:bottom-3.5 lg:right-3.5 max-lg:order-4 max-lg:justify-center">
         <button aria-pressed={showEnv} className={toolBtn(showEnv)} onClick={() => setShowEnv(!showEnv)}><Layers size={13} />Allowed space</button>
         <button aria-pressed={showSurr} className={toolBtn(showSurr)} onClick={() => setShowSurr(!showSurr)}><LayoutGrid size={13} />Neighbours</button>
         <button className={toolBtn(false)} onClick={() => setFocusKey((k) => k + 1)}><Crosshair size={13} />Re-centre</button>
       </div>}
 
       {is3d && showEnv && hasAnswer && !crossing && (
-        <div className="glass z-10 flex items-center gap-3 rounded-full px-3 py-1 text-[11px] text-mute lg:absolute lg:left-1/2 lg:top-[126px] lg:-translate-x-1/2 lg:whitespace-nowrap max-lg:order-3">
+        <div className="glass z-10 flex items-center gap-3 rounded-full px-3 py-1 text-[11px] text-mute lg:absolute lg:left-1/2 lg:top-[126px] lg:-translate-x-1/2 lg:whitespace-nowrap max-lg:order-4 max-lg:flex-wrap max-lg:justify-center max-lg:rounded-2xl">
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-mint-600" />Solid: floor area you may build</span>
           <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm border border-mint-600/70 bg-mint-600/20" />Faint: where it may go</span>
           {limits.open.length > 0 && <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-green-400" />Ground to keep open (you choose where)</span>}
         </div>
       )}
 
-      {is3d && <DesignDock className="z-10 lg:absolute lg:bottom-3.5 lg:left-[318px] lg:right-[356px] max-lg:order-5" designs={an.designs} selected={design?.id ?? ''} noDesignReason={an.noDesignReason} onSelect={setSelected} />}
+      {is3d && <DesignDock className="z-10 lg:absolute lg:bottom-3.5 lg:left-[318px] lg:right-[356px] max-lg:order-5 max-lg:min-w-0" designs={an.designs} selected={design?.id ?? ''} noDesignReason={an.noDesignReason} onSelect={setSelected} />}
 
       {rulesOpen && <RulesDrawer note={site ? `${site.counts.measured} of ${site.counts.measured + site.counts.estimated} neighbouring buildings have a surveyed height; the rest are estimated.` : ''} rules={rules} toggles={toggles} onToggle={(k) => setToggles((t) => ({ ...t, [k]: !t[k] }))} onClose={() => setRulesOpen(false)} />}
 
       <Guide
-        className={cx('fixed right-3 z-30 lg:right-3.5', is3d ? 'bottom-[76px]' : 'bottom-[118px]')}
+        className={cx('fixed right-3 z-30 max-lg:bottom-2 max-lg:right-2 lg:right-3.5', is3d ? 'lg:bottom-[76px]' : 'lg:bottom-[118px]')}
         open={guideOpen}
         message={guide}
         onAuto={tour !== null && is3d && !intro && an.valid && tour < TOUR.length - 1 ? () => setTour(tour + 1) : undefined}

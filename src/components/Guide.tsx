@@ -144,9 +144,9 @@ export function Guide({ open, message, onOpen, onClose, onAuto, className }: Pro
   const iconBtn = 'grid h-6 w-6 place-items-center rounded-md text-mute transition hover:bg-white/10 hover:text-ink'
 
   return (
-    <div className={cx('pointer-events-none flex flex-col items-end gap-2', className)}>
+    <div className={cx('pointer-events-none flex flex-col items-end gap-2 max-lg:flex-row max-lg:gap-1.5', className)}>
       {open && (
-        <div role="status" className={cx('glass pointer-events-auto relative w-[min(300px,calc(100vw-24px))] animate-popin overflow-hidden rounded-2xl rounded-br-md bg-night-900/96 p-3.5 transition-colors', talking && '!border-mint-400 !shadow-[0_0_0_2px_rgba(94,234,212,.35),0_18px_50px_-12px_rgba(45,212,191,.55)]')}>
+        <div role="status" className={cx('glass pointer-events-auto relative w-[min(300px,calc(100vw-24px))] max-lg:w-[min(360px,calc(100vw-72px))] max-lg:p-3 animate-popin overflow-hidden rounded-2xl rounded-br-md bg-night-900/96 p-3.5 transition-colors', talking && '!border-mint-400 !shadow-[0_0_0_2px_rgba(94,234,212,.35),0_18px_50px_-12px_rgba(45,212,191,.55)]')}>
           <div className="absolute right-2 top-2 flex">
             {onAuto && (
               <button onClick={() => setPaused(!paused)} aria-label={paused ? 'Play the walkthrough' : 'Pause the walkthrough'} title={paused ? 'Play' : 'Pause'} className={iconBtn}>
@@ -187,7 +187,7 @@ export function Guide({ open, message, onOpen, onClose, onAuto, className }: Pro
         onClick={open ? onClose : onOpen}
         aria-label={open ? 'Hide the guide' : 'Ask Bo to explain'}
         title={open ? 'Hide the guide' : 'Ask Bo to explain'}
-        className={cx('pointer-events-auto relative transition-all duration-200 hover:-translate-y-1', open ? 'h-[84px] w-[70px]' : 'h-[56px] w-[47px]', open && talking && 'bo-talk')}
+        className={cx('pointer-events-auto relative transition-all duration-200 hover:-translate-y-1', open ? 'h-[84px] w-[70px] max-lg:h-[54px] max-lg:w-[45px] max-lg:self-end' : 'h-[56px] w-[47px]', open && talking && 'bo-talk')}
       >
         {open && talking && <span aria-hidden className="bo-halo absolute inset-[-10px] rounded-full" />}
         <span className="relative block h-full w-full">

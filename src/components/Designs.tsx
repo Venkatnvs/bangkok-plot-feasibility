@@ -43,14 +43,14 @@ export function DesignDock({ designs, selected, noDesignReason, onSelect, classN
             onClick={() => onSelect(d.id)}
             style={{ ['--dc' as string]: d.color }}
             className={cx(
-              'glass group relative flex min-w-[170px] flex-1 items-center gap-3 overflow-hidden rounded-2xl px-3.5 py-2.5 text-left transition duration-150 hover:-translate-y-0.5',
+              'glass group relative flex min-w-[160px] flex-1 items-center gap-3 overflow-hidden rounded-2xl px-3.5 py-2.5 text-left transition duration-150 hover:-translate-y-0.5',
               sel ? 'border-[var(--dc)] shadow-[0_0_0_1px_var(--dc),0_16px_40px_-16px_rgba(0,0,0,.8)]' : 'hover:border-white/30',
             )}
           >
             <span className="absolute inset-y-0 left-0 w-1 bg-[var(--dc)] opacity-80" />
             <span className="min-w-0 flex-1 pl-1">
               <b className="block truncate text-[13px] leading-tight">{d.name.split(' · ')[0]}</b>
-              <small className="text-[11.5px] text-mute">{d.floors} floors · {fmt(d.gfa)} m²</small>
+              <small className="whitespace-nowrap text-[11.5px] text-mute">{d.floors} floors · {fmt(d.gfa)} m²</small>
             </span>
             <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11.5px] font-extrabold', f ? 'bg-bad/20 text-bad' : 'bg-ok/18 text-ok')}>
               {f ? f : <Check size={14} strokeWidth={3} />}

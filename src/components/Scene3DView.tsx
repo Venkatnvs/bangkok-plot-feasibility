@@ -58,9 +58,9 @@ export function Scene3DView(p: Props) {
   }, [p.showSurroundings])
 
   useEffect(() => {
-    if (p.focusKey > 0) scene.current?.focus(p.center, p.radius)
+    if (p.focusKey > 0) scene.current?.focus(p.center, p.radius, p.valid ? p.plot : [])
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.focusKey])
+  }, [p.focusKey, p.site])
 
   return <div ref={host} className="scene-host" />
 }

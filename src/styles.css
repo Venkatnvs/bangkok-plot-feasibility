@@ -46,7 +46,7 @@
 }
 
 @utility glass {
-  background: rgba(8, 26, 36, 0.78);
+  background: rgba(5, 17, 24, 0.9);
   backdrop-filter: blur(16px) saturate(1.25);
   -webkit-backdrop-filter: blur(16px) saturate(1.25);
   border: 1px solid rgba(190, 235, 228, 0.13);

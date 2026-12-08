@@ -6,6 +6,7 @@ import type { MultiPolygon, Polygon } from 'polygon-clipping'
 import { difference, multiArea, type Pt } from '../engine/geometry'
 import type { Slice } from '../engine/envelope'
 import { overlappingBuildings, type Site } from './site'
+import { clearView } from './view'
 
 const CELL = 150
 
@@ -250,11 +251,13 @@ export class Scene3D {
     this.invalidate()
   }
 
-  /** Frame a point on the ground from a pleasant oblique angle. */
-  focus(c: Pt, radius: number) {
+  /** Frame the plot from an oblique angle that neighbouring buildings do not block. */
+  focus(c: Pt, radius: number, plot: Pt[] = []) {
     const dist = Math.max(115, radius * 3.4)
     this.controls.target.set(c[0], 10, -c[1])
-    this.camera.position.set(c[0] + dist * 0.55, dist * 0.62, -c[1] + dist * 0.8)
+    const near = this.showSurroundings && this.site && plot.length >= 3 ? this.site : null
+    const eye = clearView(near?.buildings ?? [], c, plot, dist, near ? overlappingBuildings(near, plot) : undefined)
+    this.camera.position.set(eye[0], eye[2], -eye[1])
     this.controls.update()
     this.invalidate()
   }

@@ -15,7 +15,7 @@ Zone covered: **ย.9 (very-high-density residential, Thonglor / Watthana)**. Bu
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # 61 unit tests for the rules and geometry engine
+npm test          # 64 unit tests for the rules and geometry engine
 npm run build     # static site in dist/
 ```
 

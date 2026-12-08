@@ -1,6 +1,6 @@
 # Bangkok plot feasibility: what can I build here?
 
-**Live:** https://venkatnvs.github.io/bangkok-plot-feasibility/
+**Live:** https://plot.venkatswaroop.com/
 
 A browser tool for a Bangkok plot owner. Draw a plot on the map (any shape), mark the road it faces, pick a building type, and see:
 

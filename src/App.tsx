@@ -25,7 +25,7 @@ const readPref = () => {
     return null
   }
 }
-const writePref = (v: 'on' | 'off') => {
+const writePref = (v: 'seen') => {
   try {
     localStorage.setItem('guide', v)
   } catch {
@@ -52,7 +52,7 @@ export function App() {
   const is3d = view === '3d'
   const [rulesOpen, setRulesOpen] = useState(false)
   // ---- the guide: greets first-time visitors, then explains whatever is on screen
-  const [guideOpen, setGuideOpen] = useState(() => readPref() !== 'off')
+  const [guideOpen, setGuideOpen] = useState(() => readPref() === null)
   const [intro, setIntro] = useState(() => readPref() === null)
   const [tour, setTour] = useState<number | null>(null)
   const [draftCount, setDraftCount] = useState(0)
@@ -62,11 +62,11 @@ export function App() {
     setGuideOpen(false)
     setIntro(false)
     setTour(null)
-    writePref('off')
+    writePref('seen')
   }
   const openGuide = () => {
     setGuideOpen(true)
-    writePref('on')
+    writePref('seen')
   }
   const startTour = () => {
     openGuide()
@@ -261,7 +261,7 @@ export function App() {
       : { title: 'Nothing fits yet', text: an.error ?? 'Mark the street side, or try a bigger plot.' },
     { title: 'Why it has that shape', text: 'The rules keep gaps from your edges, and a narrow road means a lower building. A wider road lets you go higher.' },
     design
-      ? { title: `One idea: ${design.name}`, text: `${design.floors} floors and ${fmt(design.gfa)} m² of floor space. It passes ${passed} of ${total} checks.` }
+      ? { title: `One idea: ${design.name}`, text: `${design.floors} floors and ${fmt(design.gfa)} m² of floor space. It passes ${passed} of ${total} checks; the full list shows when you finish.` }
       : { title: 'No design fits', text: an.noDesignReason ?? 'Try a bigger plot or a wider road.' },
     { title: 'Your turn', text: 'Pick another design below, switch condo or office, or draw a different plot.' },
   ]
@@ -412,7 +412,12 @@ export function App() {
         mode={mode}
         onMode={(m) => {
           setMode(m)
-          if (m === 'draw') setView('map')
+          if (m === 'draw') {
+            setView('map')
+            setTour(null)
+            setIntro(false)
+            openGuide()
+          }
         }}
         onPreset={onPreset}
         frontage={frontage}

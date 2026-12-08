@@ -1,8 +1,9 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { MapView } from './components/MapView'
 import { Scene3DView } from './components/Scene3DView'
-import { Box, Building2, Check, Crosshair, Layers, LayoutGrid, Map as MapIcon, Move, MousePointerClick, RotateCcw, Share2, CircleHelp } from 'lucide-react'
+import { Box, Building2, Check, Crosshair, Layers, LayoutGrid, Map as MapIcon, Move, RotateCcw, Share2, CircleHelp } from 'lucide-react'
 import { Button, cx } from './components/ui'
+import { Guide, type GuideMessage } from './components/Guide'
 import { Panel, RulesDrawer } from './components/Panel'
 import { DesignDock, DesignDetail } from './components/Designs'
 import { analyze, buildRules } from './engine/analyze'
@@ -16,6 +17,21 @@ import { DEFAULT_PLOT, DEFAULT_ROAD_WIDTH, insertVertex, orientCCW, placePreset,
 import { decode, encode } from './lib/urlstate'
 
 const clampW = (w: number) => Math.min(40, Math.max(6, Math.round(w * 2) / 2))
+
+const readPref = () => {
+  try {
+    return localStorage.getItem('guide')
+  } catch {
+    return null
+  }
+}
+const writePref = (v: 'on' | 'off') => {
+  try {
+    localStorage.setItem('guide', v)
+  } catch {
+    /* ignore */
+  }
+}
 
 export function App() {
   const init = useMemo(() => decode(window.location.hash), [])
@@ -35,20 +51,36 @@ export function App() {
   const [view, setView] = useState<'3d' | 'map'>('3d')
   const is3d = view === '3d'
   const [rulesOpen, setRulesOpen] = useState(false)
-  const [welcome, setWelcome] = useState(() => {
-    try {
-      return localStorage.getItem('welcomed') !== '1'
-    } catch {
-      return true
-    }
-  })
-  const closeWelcome = () => {
-    setWelcome(false)
-    try {
-      localStorage.setItem('welcomed', '1')
-    } catch {
-      /* ignore */
-    }
+  // ---- the guide: greets first-time visitors, then explains whatever is on screen
+  const [guideOpen, setGuideOpen] = useState(() => readPref() !== 'off')
+  const [intro, setIntro] = useState(() => readPref() === null)
+  const [tour, setTour] = useState<number | null>(null)
+  const [draftCount, setDraftCount] = useState(0)
+  const [finishKey, setFinishKey] = useState(0)
+  const drawn = useRef<Pt[] | null>(null)
+  const closeGuide = () => {
+    setGuideOpen(false)
+    setIntro(false)
+    setTour(null)
+    writePref('off')
+  }
+  const openGuide = () => {
+    setGuideOpen(true)
+    writePref('on')
+  }
+  const startTour = () => {
+    openGuide()
+    setIntro(false)
+    setView('3d')
+    setTour(0)
+    setFocusKey((k) => k + 1)
+  }
+  const startDraw = () => {
+    openGuide()
+    setIntro(false)
+    setTour(null)
+    setView('map')
+    setMode('draw')
   }
 
   useEffect(() => {
@@ -70,6 +102,14 @@ export function App() {
   const design = an.designs.find((d) => d.id === selected) ?? an.designs[0] ?? null
   const rules = useMemo(() => buildRules(an, dToggles, design ?? undefined), [an, dToggles, design])
   const env = an.valid ? (design ? (design.regime === 'high' ? an.high : an.low) : an.high && an.high.maxFloors ? an.high : an.low) : null
+
+  useEffect(() => {
+    if (!drawn.current || dPlot !== drawn.current) return
+    drawn.current = null
+    if (an.valid) startTour()
+    else openGuide()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dPlot, an])
 
   // ---- shareable URL
   useEffect(() => {
@@ -164,6 +204,7 @@ export function App() {
           }
         })
       }
+      drawn.current = o.plot
       setPlot(o.plot)
       setFrontage([{ edge: best, width: suggestWidth(o.plot, best) }])
       setMode('edit')
@@ -181,6 +222,7 @@ export function App() {
     setFocusKey((k) => k + 1)
   }
   const reset = () => {
+    setTour(null)
     setPlot(DEFAULT_PLOT)
     setFrontage([{ edge: 0, width: DEFAULT_ROAD_WIDTH }])
     setType('condo')
@@ -208,6 +250,50 @@ export function App() {
   const cap = an.ctx && env ? gfaCap(an.ctx, env.regime) : 0
   const hasAnswer = !!env && an.valid && env.maxFloors > 0
 
+  const touring = guideOpen && tour !== null && is3d && an.valid
+  const road = frontage.length ? Math.max(...frontage.map((f) => f.width)) : 0
+  const passed = design ? design.checks.filter((c) => !c.off && c.pass).length : 0
+  const total = design ? design.checks.filter((c) => !c.off).length : 0
+  const TOUR: GuideMessage[] = [
+    { title: 'This is your land', text: `${fmt(an.area)} m², shown among the real buildings around it. The orange side faces a ${fmt(road, 1)} m road.` },
+    hasAnswer
+      ? { title: 'The teal shape is your limit', text: `You may build inside it, never outside: up to ${env!.maxFloors} floors, ${fmt(env!.maxHeight, 0)} m tall.` }
+      : { title: 'Nothing fits yet', text: an.error ?? 'Mark the street side, or try a bigger plot.' },
+    { title: 'Why it has that shape', text: 'The rules keep gaps from your edges, and a narrow road means a lower building. A wider road lets you go higher.' },
+    design
+      ? { title: `One idea: ${design.name}`, text: `${design.floors} floors and ${fmt(design.gfa)} m² of floor space. It passes ${passed} of ${total} checks.` }
+      : { title: 'No design fits', text: an.noDesignReason ?? 'Try a bigger plot or a wider road.' },
+    { title: 'Your turn', text: 'Pick another design below, switch condo or office, or draw a different plot.' },
+  ]
+
+  let guide: GuideMessage
+  if (intro) {
+    guide = { title: 'Hi, I am Bo!', text: 'I will show you what you can build on a plot in Thonglor, Bangkok.', actions: [{ label: 'Draw my plot', onClick: startDraw }, { label: 'Show me', onClick: startTour, primary: true }] }
+  } else if (!is3d && mode === 'draw') {
+    guide =
+      draftCount < 3
+        ? { title: 'Draw your land', text: draftCount === 0 ? 'Click on the map at each corner, one by one.' : `Good. ${3 - draftCount} more corner${draftCount === 2 ? '' : 's'} at least.` }
+        : { title: 'Looking good', text: 'Add more corners, or finish the shape.', actions: [{ label: 'Finish', onClick: () => setFinishKey((k) => k + 1), primary: true }] }
+  } else if (!an.valid) {
+    guide = { title: 'That shape will not work', text: an.error ?? 'Make sure the sides do not cross.', actions: [{ label: 'Draw again', onClick: startDraw, primary: true }] }
+  } else if (frontage.length === 0) {
+    guide = { title: 'Where is the road?', text: 'On the plot map, click the side that faces the street.', actions: is3d ? [{ label: 'Open map', onClick: () => setView('map'), primary: true }] : undefined }
+  } else if (!is3d) {
+    guide = { title: 'Check your plot', text: 'The orange side is the street. Click another side to change it, or drag the dots.', actions: [{ label: 'Show it in 3D', onClick: startTour, primary: true }] }
+  } else if (tour !== null) {
+    const last = tour === TOUR.length - 1
+    guide = {
+      ...TOUR[tour],
+      step: [tour, TOUR.length],
+      actions: [
+        ...(tour > 0 ? [{ label: 'Back', onClick: () => setTour(tour - 1) }] : []),
+        { label: last ? 'Done' : 'Next', onClick: () => (last ? closeGuide() : setTour(tour + 1)), primary: true },
+      ],
+    }
+  } else {
+    guide = { title: 'Need a walkthrough?', text: 'I can explain this building in five short steps.', actions: [{ label: 'Start', onClick: startTour, primary: true }] }
+  }
+
   const stage = 'absolute inset-0 transition-opacity duration-300 bg-night-800'
   const show = (on: boolean) => (on ? 'opacity-100' : 'pointer-events-none opacity-0')
   const toolBtn = (on: boolean) =>
@@ -227,8 +313,8 @@ export function App() {
             roadEdges={roadEdges}
             envelope={env?.slices ?? null}
             envFloorH={TYPES[dType].floorH}
-            showEnvelope={showEnv}
-            design={designView}
+            showEnvelope={touring ? tour > 0 : showEnv}
+            design={touring && tour < 3 ? null : designView}
             showSurroundings={showSurr}
             focusKey={focusKey}
             center={center}
@@ -256,14 +342,10 @@ export function App() {
             onToggleEdge={onToggleEdge}
             onDraw={onDraw}
             onCancelDraw={() => setMode('edit')}
+            finishKey={finishKey}
+            onDraftCount={setDraftCount}
           />
-          {!is3d && mode === 'draw' && <div className="pointer-events-none absolute inset-x-2.5 bottom-3 z-[6] mx-auto max-w-[520px] rounded-xl border border-mint-400/40 bg-night-900/95 px-3 py-2 text-center text-[12.5px]">Click each corner of your plot. Press Enter or click the first corner to finish. Esc cancels.</div>}
-          {!is3d && mode === 'edit' && an.valid && (
-            <div className="glass pointer-events-none absolute inset-x-2.5 bottom-3 z-[6] mx-auto flex max-w-[560px] items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12.5px] text-mute lg:left-[330px] lg:mx-0 lg:max-w-none lg:justify-start">
-              <Move size={14} className="shrink-0 text-mint-400" /> Drag the white dots to reshape the plot. Click a side of the plot to mark it as the street side.
-            </div>
-          )}
-          {!an.valid && an.error && <div className="pointer-events-none absolute inset-x-2.5 bottom-3 z-[6] rounded-xl bg-red-900/90 px-3 py-2 text-[12.5px]">{an.error}</div>}
+          {!guideOpen && !an.valid && an.error && <div className="pointer-events-none absolute inset-x-2.5 bottom-3 z-[6] rounded-xl bg-red-900/90 px-3 py-2 text-[12.5px]">{an.error}</div>}
         </div>
       </div>
 
@@ -293,7 +375,7 @@ export function App() {
         </div>
 
         <div className="glass ml-auto flex items-center gap-1 rounded-2xl p-1.5">
-          <Button size="sm" variant="ghost" icon={<CircleHelp size={14} />} onClick={() => setWelcome(true)}>How it works</Button>
+          <Button size="sm" variant="ghost" icon={<CircleHelp size={14} />} onClick={() => { setTour(null); setIntro(true); openGuide() }}>How it works</Button>
           <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={reset}>Start over</Button>
           <Button size="sm" variant="solid" icon={copied ? <Check size={14} strokeWidth={3} /> : <Share2 size={14} />} onClick={share}>{copied ? 'Copied' : 'Share'}</Button>
         </div>
@@ -347,8 +429,8 @@ export function App() {
         onRules={() => setRulesOpen(true)}
       />
 
-      {is3d && <DesignDetail
-        className="z-10 animate-slidein lg:absolute lg:right-3.5 lg:top-[70px] lg:max-h-[calc(100%-132px)] lg:w-[330px] max-lg:order-6"
+      {is3d && !guideOpen && <DesignDetail
+        className="z-10 animate-slidein lg:absolute lg:right-3.5 lg:top-[70px] lg:max-h-[calc(100%-204px)] lg:w-[330px] max-lg:order-6"
         design={design}
         adjusted={!!design && (floorAdj[design.id] ?? 0) !== 0}
         onAdjust={(d) => design && setFloorAdj((a) => ({ ...a, [design.id]: (a[design.id] ?? 0) + d }))}
@@ -363,38 +445,15 @@ export function App() {
 
       {is3d && <DesignDock className="z-10 lg:absolute lg:bottom-3.5 lg:left-[318px] lg:right-[356px] max-lg:order-5" designs={an.designs} selected={design?.id ?? ''} noDesignReason={an.noDesignReason} onSelect={setSelected} />}
 
-      {rulesOpen && <RulesDrawer rules={rules} toggles={toggles} onToggle={(k) => setToggles((t) => ({ ...t, [k]: !t[k] }))} onClose={() => setRulesOpen(false)} />}
+      {rulesOpen && <RulesDrawer note={site ? `${site.counts.measured} of ${site.counts.measured + site.counts.estimated} neighbouring buildings have a surveyed height; the rest are estimated.` : ''} rules={rules} toggles={toggles} onToggle={(k) => setToggles((t) => ({ ...t, [k]: !t[k] }))} onClose={() => setRulesOpen(false)} />}
 
-      {welcome && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-night-950/65 p-4 backdrop-blur-sm animate-fadein" onClick={closeWelcome}>
-          <div role="dialog" aria-label="How it works" onClick={(e) => e.stopPropagation()} className="glass w-[min(440px,100%)] animate-popin rounded-3xl bg-night-900/95 p-7">
-            <h2 className="font-display text-[34px] font-normal leading-[1.05]">What can you build on this plot?</h2>
-            <ol className="mt-5 flex flex-col gap-4">
-              {[
-                [Move, 'Shape your plot', 'Use the Plot map to drag the corners, or draw your own.'],
-                [MousePointerClick, 'Click the street side', 'The side facing the road turns orange.'],
-                [Building2, 'Choose condo or office', 'Switch to the 3D model to see what fits.'],
-              ].map(([Icon, t, d]) => {
-                const I = Icon as typeof Move
-                return (
-                  <li key={t as string} className="flex gap-3.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-mint-400/12 text-mint-400 ring-1 ring-mint-400/30"><I size={17} /></span>
-                    <span className="leading-snug">
-                      <b className="block text-[14px]">{t as string}</b>
-                      <span className="text-[13px] text-mute">{d as string}</span>
-                    </span>
-                  </li>
-                )
-              })}
-            </ol>
-            <Button variant="solid" full className="mt-6 !h-11 !text-[14px]" onClick={closeWelcome}>Start exploring</Button>
-            <p className="mt-4 text-[11px] leading-snug text-mute">
-              Based on the Bangkok City Plan 2556 (zone ย.9) and building regulations 33 (2535) and 55 (2543).
-              {site ? ` ${site.counts.measured} of ${site.counts.measured + site.counts.estimated} neighbouring buildings have a surveyed height; the rest are estimated.` : ''} Map © OpenStreetMap contributors. An early study, not legal or architectural advice.
-            </p>
-          </div>
-        </div>
-      )}
+      <Guide
+        className={cx('fixed right-3 z-30 lg:right-3.5', is3d ? 'bottom-[76px]' : 'bottom-[118px]')}
+        open={guideOpen}
+        message={guide}
+        onOpen={openGuide}
+        onClose={closeGuide}
+      />
     </div>
   )
 }

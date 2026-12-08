@@ -79,3 +79,10 @@ input[type='range'].slider::-moz-range-thumb { width: 12px; height: 12px; border
 .edge-label.road { background: #f5a524; color: #3a2300; border-color: #f5a524; }
 .station-pin { width: 20px; height: 20px; border-radius: 50%; background: #1d4ed8; color: #fff; font-weight: 700; font-size: 11px; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
 .maplibregl-ctrl-group { background: rgba(255, 255, 255, 0.95) !important; border-radius: 10px !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3) !important; overflow: hidden; }
+
+/* guide character */
+.bo-eyes { transform-origin: 40px 49px; animation: bo-blink 4.2s infinite; }
+.bo-mouth { transform-origin: 40px 65px; transform: scaleY(0.55); }
+.bo-talk .bo-mouth { animation: bo-chat 0.26s ease-in-out 8 alternate; }
+@keyframes bo-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes bo-chat { from { transform: scaleY(0.3); } to { transform: scaleY(1.15); } }

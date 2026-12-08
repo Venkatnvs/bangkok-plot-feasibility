@@ -19,6 +19,9 @@ export interface MapProps {
   onToggleEdge: (edge: number) => void
   onDraw: (ring: Pt[]) => void
   onCancelDraw: () => void
+  /** bump to close the shape being drawn */
+  finishKey: number
+  onDraftCount: (n: number) => void
 }
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -66,6 +69,7 @@ export function MapView(props: MapProps) {
   const labels = useRef<maplibregl.Marker[]>([])
   const stationMarkers = useRef<maplibregl.Marker[]>([])
   const userMoved = useRef(false)
+  const finishRef = useRef<() => void>(() => {})
 
   // ---- create map once
   useEffect(() => {
@@ -216,7 +220,9 @@ export function MapView(props: MapProps) {
         draft.current = []
         renderDraft()
       }
+      finishRef.current = finish
       const renderDraft = () => {
+        P.current.onDraftCount(draft.current.length)
         const d = draft.current.map((p) => toLonLat(p[0], p[1]))
         const fc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
         if (d.length >= 2) fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: d } })
@@ -272,6 +278,7 @@ export function MapView(props: MapProps) {
       ro.disconnect()
       map.remove()
       mapRef.current = null
+      finishRef.current = () => {}
       ready.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -291,20 +298,21 @@ export function MapView(props: MapProps) {
     const map = mapRef.current
     if (!map || !ready.current) return
     const p = P.current
-    const fc = plotFc(p.plot, p.roadEdges, p.invalid)
+    // hide the old plot while a new one is being drawn
+    const fc = plotFc(p.mode === 'draw' ? [] : p.plot, p.roadEdges, p.invalid)
     ;(map.getSource('plot') as maplibregl.GeoJSONSource).setData(fc.poly)
     ;(map.getSource('edges') as maplibregl.GeoJSONSource).setData(fc.edges)
     ;(map.getSource('verts') as maplibregl.GeoJSONSource).setData(p.mode === 'edit' ? fc.verts : empty())
     ;(map.getSource('mids') as maplibregl.GeoJSONSource).setData(p.mode === 'edit' ? fc.mids : empty())
     // edge labels
-    const n = p.plot.length
+    const n = p.mode === 'draw' ? 0 : p.plot.length
     while (labels.current.length > n) labels.current.pop()!.remove()
     while (labels.current.length < n) {
       const el = document.createElement('div')
       el.classList.add('edge-label')
       labels.current.push(new maplibregl.Marker({ element: el }).setLngLat([ORIGIN.lon, ORIGIN.lat]).addTo(map))
     }
-    p.plot.forEach((a, i) => {
+    p.plot.slice(0, n).forEach((a, i) => {
       const b = p.plot[(i + 1) % n]
       const len = Math.hypot(b[0] - a[0], b[1] - a[1])
       const m = labels.current[i]
@@ -329,6 +337,7 @@ export function MapView(props: MapProps) {
     map.getCanvas().style.cursor = props.mode === 'draw' ? 'crosshair' : ''
     if (props.mode !== 'draw') {
       draft.current = []
+      P.current.onDraftCount(0)
       if (ready.current) (map.getSource('draft') as maplibregl.GeoJSONSource).setData(empty())
     }
   }, [props.mode])
@@ -340,6 +349,10 @@ export function MapView(props: MapProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusKey])
+
+  useEffect(() => {
+    if (props.finishKey > 0) finishRef.current()
+  }, [props.finishKey])
 
   useEffect(() => {
     const map = mapRef.current

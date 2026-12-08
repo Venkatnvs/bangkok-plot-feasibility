@@ -165,9 +165,10 @@ interface DrawerProps {
   toggles: Toggles
   onToggle: (k: keyof Toggles) => void
   onClose: () => void
+  note: string
 }
 
-export function RulesDrawer({ rules, toggles, onToggle, onClose }: DrawerProps) {
+export function RulesDrawer({ rules, toggles, onToggle, onClose, note }: DrawerProps) {
   const anyOff = Object.values(toggles).some((v) => !v)
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-night-950/55 animate-fadein" onClick={onClose}>
@@ -202,6 +203,9 @@ export function RulesDrawer({ rules, toggles, onToggle, onClose }: DrawerProps) 
             )
           })}
         </ul>
+        <p className="mt-4 text-[11px] leading-snug text-mute">
+          Based on the Bangkok City Plan 2556 (zone ย.9) and building regulations 33 (2535) and 55 (2543). {note} Map © OpenStreetMap contributors. An early study, not legal or architectural advice.
+        </p>
       </aside>
     </div>
   )

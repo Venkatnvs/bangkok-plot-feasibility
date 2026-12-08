@@ -13,7 +13,7 @@ Zone covered: **ย.9 (very-high-density residential, Thonglor / Watthana)**. Bu
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # 27 unit tests for the rules and geometry engine
+npm test          # 39 unit tests for the rules and geometry engine
 npm run build     # static site in dist/
 ```
 
@@ -23,13 +23,15 @@ It is a static site with no backend, login or API keys. Serve `dist/` from any s
 
 | Concern | Choice |
 |---|---|
-| App | React 18 + TypeScript + Vite |
+| App | React 18 + TypeScript + Vite, Tailwind CSS, lucide icons |
 | 2D plan | MapLibre GL JS, custom draw/drag/insert/remove corners, click an edge to mark the road |
 | 3D | Three.js, rendered on demand |
 | Geometry | `polygon-clipping` (union/intersection/difference), local metric projection |
 | Rules engine | Pure TypeScript in `src/engine/`, unit-tested with Vitest |
 | Surroundings | OpenStreetMap, fetched once into `public/data/site.json` by `scripts/fetch-osm.mjs` |
 | Base map | OpenStreetMap raster tiles |
+
+A guide character, Bo, explains each step in plain words. After you draw a plot the app moves to 3D and walks through the land, the allowed space, why it has that shape and one design.
 
 Everything updates live as you drag a corner; the shareable link stores the whole state in the URL hash.
 
@@ -61,7 +63,7 @@ The envelope is computed floor by floor: each floor slice is the plot minus the 
 ```
 src/engine/   rules, setbacks, envelope, designs, analysis (pure TS + tests)
 src/lib/      projection, site data, plot operations, URL state, 3D scene
-src/components/  MapView, Scene3DView, Panel, Designs
+src/components/  MapView, Scene3DView, Panel, Designs, Guide
 scripts/      fetch-osm.mjs (one-off OSM prefetch)
 RESEARCH.md   verified rules with sources and open questions
 ```

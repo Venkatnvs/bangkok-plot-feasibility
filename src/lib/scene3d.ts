@@ -355,7 +355,7 @@ export class Scene3D {
     for (const e of roadEdges) {
       const a = ring[e]
       const b = ring[(e + 1) % ring.length]
-      if (a && b) ribbon(road, [a, b], 1.6, 0.2)
+      if (a && b) ribbon(road, [a, b], 3, 0.7)
     }
     if (road.pos.length)
       this.plotGroup.add(new THREE.Mesh(road.geometry(false), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })))

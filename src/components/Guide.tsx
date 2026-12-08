@@ -26,6 +26,19 @@ const readMuted = () => {
   }
 }
 
+/** Browsers do not say which voices are female, so match the common names, best first. */
+const FEMALE = [/Google UK English Female/i, /Aria|Jenny|Sonia|Libby/i, /Zira|Hazel|Susan|Heera/i, /Samantha|Karen|Moira|Tessa|Veena/i, /female/i, /Google US English/i]
+function femaleVoice() {
+  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'))
+  for (const name of FEMALE) {
+    const hit = voices.find((v) => name.test(v.name))
+    if (hit) return hit
+  }
+  return null
+}
+// the list loads lazily; asking once early means it is ready for the first line
+if (canSpeak) window.speechSynthesis.getVoices()
+
 /** units read badly aloud, so spell them out */
 const spoken = (s: string) => s.replace(/m²/g, 'square metres').replace(/(\d) m\b/g, '$1 metres').replace(/\.0 metres/g, ' metres')
 
@@ -73,7 +86,7 @@ export function Guide({ open, message, onOpen, onClose, onAuto, className }: Pro
   const auto = !!onAuto && !paused
   const line = `${message.title}. ${message.text}`
   // reading time, used for the timer bar and when there is no voice
-  const readMs = Math.max(5000, line.split(' ').length * 420)
+  const readMs = Math.max(5000, line.split(' ').length * 350)
 
   const toggleMute = () => {
     setMuted((m) => {
@@ -98,8 +111,10 @@ export function Guide({ open, message, onOpen, onClose, onAuto, className }: Pro
     if (canSpeak && !muted) {
       const u = new SpeechSynthesisUtterance(spoken(line))
       u.lang = 'en-US'
-      u.rate = 1.02
-      u.pitch = 1.15
+      const voice = femaleVoice()
+      if (voice) u.voice = voice
+      u.rate = 1.2
+      u.pitch = 1.1
       u.onend = () => {
         if (!live) return
         setTalking(false)

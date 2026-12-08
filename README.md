@@ -1,5 +1,7 @@
 # Bangkok plot feasibility: what can I build here?
 
+**Live:** https://venkatnvs.github.io/bangkok-plot-feasibility/
+
 A browser tool for a Bangkok plot owner. Draw a plot on the map (any shape), mark the road it faces, pick a building type, and see:
 
 - the rules that apply (FAR, open space, setbacks, height), each with its legal source and an on/off switch;

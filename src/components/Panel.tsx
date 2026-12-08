@@ -33,7 +33,7 @@ export function Panel(p: Props) {
   return (
     <aside className={cx('glass flex flex-col overflow-hidden rounded-2xl', p.className)}>
       <div className="scroll-fine min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-1">
-        <section className="border-b border-white/8 py-3.5">
+        <section className="border-b border-white/8 py-2.5">
           <Eyebrow n={1}>Your plot</Eyebrow>
           <div className="mb-2.5 flex items-baseline gap-2">
             {p.error ? (
@@ -48,63 +48,51 @@ export function Panel(p: Props) {
           <Button variant="outline" full active={p.mode === 'draw'} icon={<PenLine size={15} />} onClick={() => p.onMode(p.mode === 'draw' ? 'edit' : 'draw')}>
             {p.mode === 'draw' ? 'Click corners, then Enter' : 'Draw on the map'}
           </Button>
-          <p className="mt-2.5 text-[12px] leading-snug text-mute">Drag the white corner dots on the map to reshape the plot.</p>
           {p.outsideData && <Note>Part of this plot is outside our neighbourhood data.</Note>}
         </section>
 
-        <section className="border-b border-white/8 py-3.5">
+        <section className="border-b border-white/8 py-2.5">
           <Eyebrow n={2}>Street side</Eyebrow>
           {p.frontage.length === 0 && <Note>Click the side of the plot that faces the street, on the map.</Note>}
           {p.frontage.map((f) => (
-            <div key={f.edge} className="rounded-xl border border-signal/25 bg-signal/8 p-3 [border-left:3px_solid_var(--color-signal)]">
-              <div className="flex items-center justify-between text-[12.5px] font-semibold">
-                <span>Side {f.edge + 1} · {fmt(p.edgeLen[f.edge] ?? 0)} m</span>
-                <button onClick={() => p.onRemoveEdge(f.edge)} aria-label="This side is not on a road" className="grid h-5 w-5 place-items-center rounded-md text-mute transition hover:bg-white/10 hover:text-ink">
+            <div key={f.edge} className="mb-1.5 rounded-lg border border-signal/25 bg-signal/8 px-2.5 py-1.5 [border-left:3px_solid_var(--color-signal)]" title={p.roadHints[f.edge]}>
+              <div className="flex items-center gap-2 text-[12px]">
+                <span className="mr-auto font-semibold">Side {f.edge + 1}<span className="font-normal text-mute"> · {fmt(p.edgeLen[f.edge] ?? 0)} m long</span></span>
+                <span className="text-mute">Road</span>
+                <span className="flex items-center gap-1 rounded-md border border-white/12 bg-white/6 px-1.5 focus-within:border-mint-400">
+                  <input
+                    className="w-8 bg-transparent py-0.5 text-right text-[12.5px] font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                    type="number"
+                    min={3}
+                    max={80}
+                    step={0.5}
+                    value={f.width}
+                    aria-label="Road width in metres"
+                    onChange={(e) => p.onWidth(f.edge, Math.min(80, Math.max(3, Number(e.target.value) || 3)))}
+                  />
+                  <small className="text-mute">m</small>
+                </span>
+                <button onClick={() => p.onRemoveEdge(f.edge)} aria-label="This side is not on a road" title="This side is not on a road" className="grid h-5 w-5 place-items-center rounded-md text-mute transition hover:bg-white/10 hover:text-ink">
                   <X size={13} />
                 </button>
               </div>
-              <label className="mt-2.5 block">
-                <span className="text-[12px] text-mute">Road width, kerb to kerb</span>
-                <div className="mt-1 flex items-center gap-2.5">
-                  <input
-                    className="slider"
-                    type="range"
-                    min={4}
-                    max={40}
-                    step={0.5}
-                    value={f.width}
-                    style={{ ['--pct' as string]: `${((f.width - 4) / 36) * 100}%` }}
-                    onChange={(e) => p.onWidth(f.edge, Number(e.target.value))}
-                    aria-label="Road width in metres"
-                  />
-                  <span className="flex items-center gap-1 rounded-lg border border-white/12 bg-white/6 px-2 focus-within:border-mint-400">
-                    <input
-                      className="w-9 bg-transparent py-1 text-right text-[13px] font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-                      type="number"
-                      min={3}
-                      max={80}
-                      step={0.5}
-                      value={f.width}
-                      onChange={(e) => p.onWidth(f.edge, Math.min(80, Math.max(3, Number(e.target.value) || 3)))}
-                    />
-                    <small className="text-mute">m</small>
-                  </span>
-                </div>
-              </label>
-              {p.roadHints[f.edge] && (
-                <details className="group mt-2">
-                  <summary className="cursor-pointer list-none text-[12px] text-mute transition hover:text-ink">
-                    <span className="inline-flex items-center gap-1"><ChevronRight size={12} className="transition group-open:rotate-90" />About this road</span>
-                  </summary>
-                  <p className="mt-1.5 text-[12px] leading-snug text-mute">{p.roadHints[f.edge]}</p>
-                </details>
-              )}
+              <input
+                className="slider mt-1 block"
+                type="range"
+                min={4}
+                max={40}
+                step={0.5}
+                value={f.width}
+                style={{ ['--pct' as string]: `${((f.width - 4) / 36) * 100}%` }}
+                onChange={(e) => p.onWidth(f.edge, Number(e.target.value))}
+                aria-label="Road width slider"
+              />
             </div>
           ))}
-          {p.frontage.length > 0 && <p className="mt-2.5 text-[12px] leading-snug text-mute">On a corner? Click a second side. The wider road sets the height limit.</p>}
+          {p.frontage.length > 0 && <p className="text-[11.5px] leading-snug text-mute">Check the width on site. Corner plot? Click a second side.</p>}
         </section>
 
-        <section className="py-3.5">
+        <section className="py-2.5">
           <Eyebrow n={3}>Building</Eyebrow>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(TYPES) as BuildingType[]).map((t) => {
@@ -115,16 +103,14 @@ export function Panel(p: Props) {
                   key={t}
                   onClick={() => p.onType(t)}
                   aria-pressed={on}
+                  title={t === 'condo' ? 'Homes to live in' : 'Workspace'}
                   className={cx(
-                    'group flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition',
+                    'group flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 transition',
                     on ? 'border-mint-400 bg-mint-400/12 shadow-[0_0_0_1px_rgba(94,234,212,.4)]' : 'border-white/10 bg-white/4 hover:border-mint-400/50 hover:bg-white/7',
                   )}
                 >
-                  <Icon size={18} className={cx('transition', on ? 'text-mint-400' : 'text-mute group-hover:text-ink')} />
-                  <span className="leading-tight">
-                    <b className={cx('block text-[13.5px]', on && 'text-mint-400')}>{TYPES[t].label}</b>
-                    <small className="text-[11.5px] text-mute">{t === 'condo' ? 'Homes to live in' : 'Workspace'}</small>
-                  </span>
+                  <Icon size={15} className={cx('shrink-0 transition', on ? 'text-mint-400' : 'text-mute group-hover:text-ink')} />
+                  <b className={cx('text-[12.5px]', on && 'text-mint-400')}>{TYPES[t].label}</b>
                 </button>
               )
             })}
@@ -132,7 +118,7 @@ export function Panel(p: Props) {
         </section>
       </div>
 
-      <div className="border-t border-white/8 p-3">
+      <div className="border-t border-white/8 p-2.5">
         <button
           onClick={p.onRules}
           className="group flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-left text-[13px] font-semibold transition hover:border-mint-400/60 hover:bg-mint-400/8"

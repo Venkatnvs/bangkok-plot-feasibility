@@ -11,7 +11,7 @@ import { ALL_ON, TYPES, type BuildingType, type Toggles } from './engine/rules'
 import type { Frontage } from './engine/envelope'
 import { centroid, type Pt } from './engine/geometry'
 import { fmt, gfaCap } from './engine/designs'
-import { loadSite, roadForEdge, insideBbox, type Site } from './lib/site'
+import { loadSite, roadForEdge, roadThroughPlot, insideBbox, type Site } from './lib/site'
 import { toLonLat } from './lib/proj'
 import { DEFAULT_PLOT, DEFAULT_ROAD_WIDTH, insertVertex, orientCCW, removeVertex } from './lib/plotops'
 import { decode, encode } from './lib/urlstate'
@@ -106,10 +106,14 @@ export function App() {
   useEffect(() => {
     if (!drawn.current || dPlot !== drawn.current) return
     drawn.current = null
-    if (an.valid) startTour()
+    // a shape over a street or with crossed sides stays on the map so it can be fixed
+    if (an.valid && !(site && roadThroughPlot(site, dPlot))) startTour()
     else openGuide()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dPlot, an])
+
+  const crossing = useMemo(() => (site && an.valid ? roadThroughPlot(site, dPlot) : null), [site, an, dPlot])
+  const crossingName = crossing ? crossing.name || 'A street' : ''
 
   // ---- shareable URL
   useEffect(() => {
@@ -248,7 +252,7 @@ export function App() {
   const total = design ? design.checks.filter((c) => !c.off).length : 0
   const TOUR: GuideMessage[] = [
     design
-      ? { title: 'Your quick answer', text: `You could build this: ${design.floors} floors and ${fmt(design.gfa)} m² of floor space. Now let me show you why.` }
+      ? { title: 'Your quick answer', text: crossing ? 'A street runs through this shape, so these numbers are not usable. Draw only your own land.' : `You could build this: ${design.floors} floors and ${fmt(design.gfa)} m² of floor space. Now let me show you why.` }
       : { title: 'Your quick answer', text: 'No building fits yet. Let me show you why.' },
     { title: 'This is your land', text: `${fmt(an.area)} m², shown among the real buildings around it. The orange side faces a ${fmt(road, 1)} m road.` },
     hasAnswer
@@ -271,6 +275,8 @@ export function App() {
         : { title: 'Looking good', quiet: true, text: 'Add more corners, or finish the shape.', actions: [{ label: 'Finish', onClick: () => setFinishKey((k) => k + 1), primary: true }] }
   } else if (!an.valid) {
     guide = { title: 'That shape will not work', text: an.error ?? 'Make sure the sides do not cross.', actions: [{ label: 'Draw again', onClick: startDraw, primary: true }] }
+  } else if (crossing && tour === null) {
+    guide = { title: 'That is on a road!', text: `${crossingName} runs through your shape. You cannot build on a street, so draw only your land.`, actions: [{ label: 'Draw again', onClick: startDraw, primary: true }] }
   } else if (frontage.length === 0) {
     guide = { title: 'Where is the road?', text: 'On the plot map, click the side that faces the street.', actions: is3d ? [{ label: 'Open map', onClick: () => setView('map'), primary: true }] : undefined }
   } else if (!is3d) {
@@ -378,7 +384,9 @@ export function App() {
       </header>
 
         <div aria-live="polite" className="glass z-10 flex min-h-[50px] items-center justify-center rounded-2xl px-5 py-1.5 lg:absolute lg:left-1/2 lg:top-[70px] lg:-translate-x-1/2 max-lg:order-3">
-          {hasAnswer ? (
+          {crossing ? (
+            <span className="text-[13px] font-semibold text-warn">{crossingName} runs through your plot. Draw only your own land.</span>
+          ) : hasAnswer ? (
             <div className="flex items-center divide-x divide-white/10">
               <div className="flex items-baseline gap-2.5 pr-5">
                 <span className="text-[12px] text-mute">You can build up to</span>

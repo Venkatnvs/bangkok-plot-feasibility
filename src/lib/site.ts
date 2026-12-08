@@ -143,3 +143,31 @@ export function insideBbox(site: Site, toLonLat: (x: number, y: number) => [numb
     return lat >= site.bbox.s && lat <= site.bbox.n && lon >= site.bbox.w && lon <= site.bbox.e
   })
 }
+
+/** Small ways that can legitimately lie inside private land. */
+const MINOR = new Set(['service', 'footway', 'path', 'pedestrian', 'steps', 'cycleway', 'corridor', 'track'])
+
+/**
+ * A mapped street that runs through the inside of the plot, or null.
+ * Counts centre-line length at least `inset` metres inside the boundary, so a road that a side merely touches is ignored.
+ */
+export function roadThroughPlot(site: Site, ring: Pt[], inset = 2, minLength = 6): Road | null {
+  if (ring.length < 3) return null
+  const deep = (p: Pt) => pointInRing(p, ring) && ring.every((a, i) => distPointSegment(p, a, ring[(i + 1) % ring.length]) > inset)
+  for (const r of site.roads) {
+    if (MINOR.has(r.k)) continue
+    let inside = 0
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i]
+      const b = r.pts[i + 1]
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const n = Math.max(1, Math.ceil(len))
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n
+        if (deep([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])) inside += len / n
+      }
+      if (inside >= minLength) return r
+    }
+  }
+  return null
+}

@@ -13,7 +13,7 @@ Zone covered: **ย.9 (very-high-density residential, Thonglor / Watthana)**. Bu
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # 39 unit tests for the rules and geometry engine
+npm test          # 42 unit tests for the rules and geometry engine
 npm run build     # static site in dist/
 ```
 
@@ -51,6 +51,7 @@ The envelope is computed floor by floor: each floor slice is the plot minus the 
 
 ## Assumptions and limits (stated, not hidden)
 
+- If a mapped street runs through the drawn plot, the answer is replaced by a warning. Private lanes and footpaths are ignored, and OSM can be incomplete, so this is not a title or boundary check.
 - No official ย.9 zone-map polygons were available, so the whole data area is treated as ย.9. The zone is a fixed assumption, not detected from the drawn plot.
 - The road width is a user input (default taken from the OpenStreetMap drawn width). OSM carries no legal right-of-way width. Confirm it on site.
 - Building heights from OSM are mostly estimated (only about 3% have a mapped height) and are labelled as estimates.

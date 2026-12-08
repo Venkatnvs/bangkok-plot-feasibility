@@ -267,8 +267,8 @@ export function App() {
   } else if (!is3d && mode === 'draw') {
     guide =
       draftCount < 3
-        ? { title: 'Draw your land', text: draftCount === 0 ? 'Click on the map at each corner, one by one.' : `Good. ${3 - draftCount} more corner${draftCount === 2 ? '' : 's'} at least.` }
-        : { title: 'Looking good', text: 'Add more corners, or finish the shape.', actions: [{ label: 'Finish', onClick: () => setFinishKey((k) => k + 1), primary: true }] }
+        ? { title: 'Draw your land', text: 'Click on the map at each corner, one by one.' }
+        : { title: 'Looking good', quiet: true, text: 'Add more corners, or finish the shape.', actions: [{ label: 'Finish', onClick: () => setFinishKey((k) => k + 1), primary: true }] }
   } else if (!an.valid) {
     guide = { title: 'That shape will not work', text: an.error ?? 'Make sure the sides do not cross.', actions: [{ label: 'Draw again', onClick: startDraw, primary: true }] }
   } else if (frontage.length === 0) {

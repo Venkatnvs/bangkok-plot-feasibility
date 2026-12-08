@@ -14,6 +14,8 @@ export interface GuideMessage {
   actions?: GuideAction[]
   /** position in the walkthrough, shown as dots */
   step?: [number, number]
+  /** shown but not read aloud, so it does not interrupt what the person is doing */
+  quiet?: boolean
 }
 
 const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
@@ -107,6 +109,10 @@ export function Guide({ open, message, onOpen, onClose, onAuto, className }: Pro
       window.clearTimeout(timer)
       if (auto) timer = window.setTimeout(() => live && next.current?.(), ms)
     }
+    if (message.quiet) {
+      setTalking(false)
+      return
+    }
     setTalking(true)
     if (canSpeak && !muted) {
       const u = new SpeechSynthesisUtterance(spoken(line))
@@ -133,7 +139,7 @@ export function Guide({ open, message, onOpen, onClose, onAuto, className }: Pro
       window.clearTimeout(quiet)
       if (canSpeak) window.speechSynthesis.cancel()
     }
-  }, [open, line, muted, auto, readMs])
+  }, [open, line, muted, auto, readMs, message.quiet])
 
   const iconBtn = 'grid h-6 w-6 place-items-center rounded-md text-mute transition hover:bg-white/10 hover:text-ink'
 

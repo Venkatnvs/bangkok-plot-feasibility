@@ -13,7 +13,7 @@ import { centroid, type Pt } from './engine/geometry'
 import { fmt, gfaCap } from './engine/designs'
 import { loadSite, roadForEdge, insideBbox, type Site } from './lib/site'
 import { toLonLat } from './lib/proj'
-import { DEFAULT_PLOT, DEFAULT_ROAD_WIDTH, insertVertex, orientCCW, placePreset, removeVertex, type PresetId } from './lib/plotops'
+import { DEFAULT_PLOT, DEFAULT_ROAD_WIDTH, insertVertex, orientCCW, removeVertex } from './lib/plotops'
 import { decode, encode } from './lib/urlstate'
 
 const clampW = (w: number) => Math.min(40, Math.max(6, Math.round(w * 2) / 2))
@@ -213,14 +213,6 @@ export function App() {
     },
     [site, suggestWidth],
   )
-  const onPreset = (id: PresetId) => {
-    const ring = placePreset(id, plot)
-    setPlot(ring)
-    setFrontage([{ edge: 0, width: frontage[0]?.width ?? DEFAULT_ROAD_WIDTH }])
-    setMode('edit')
-    resetAdj()
-    setFocusKey((k) => k + 1)
-  }
   const reset = () => {
     setTour(null)
     setPlot(DEFAULT_PLOT)
@@ -419,7 +411,6 @@ export function App() {
             openGuide()
           }
         }}
-        onPreset={onPreset}
         frontage={frontage}
         edgeLen={an.edgeLen}
         roadHints={roadHints}
@@ -456,6 +447,7 @@ export function App() {
         className={cx('fixed right-3 z-30 lg:right-3.5', is3d ? 'bottom-[76px]' : 'bottom-[118px]')}
         open={guideOpen}
         message={guide}
+        onAuto={tour !== null && is3d && !intro && an.valid && tour < TOUR.length - 1 ? () => setTour(tour + 1) : undefined}
         onOpen={openGuide}
         onClose={closeGuide}
       />

@@ -31,7 +31,7 @@ It is a static site with no backend, login or API keys. Serve `dist/` from any s
 | Surroundings | OpenStreetMap, fetched once into `public/data/site.json` by `scripts/fetch-osm.mjs` |
 | Base map | OpenStreetMap raster tiles |
 
-A guide character, Bo, explains each step in plain words. After you draw a plot the app moves to 3D and walks through the land, the allowed space, why it has that shape and one design.
+A guide character, Bo, explains each step in plain words. After you draw a plot the app moves to 3D and walks through the land, the allowed space, why it has that shape and one design. The walkthrough speaks (browser speech, with a mute button) and moves on by itself, with a pause button.
 
 Everything updates live as you drag a corner; the shareable link stores the whole state in the URL hash.
 

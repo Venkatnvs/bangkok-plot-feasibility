@@ -3,15 +3,13 @@ import { fmt } from '../engine/designs'
 import { TYPES, ZONE, type BuildingType, type Toggles } from '../engine/rules'
 import type { RuleRow } from '../engine/analyze'
 import type { Frontage } from '../engine/envelope'
-import { PRESETS, type PresetId } from '../lib/plotops'
-import { Button, Eyebrow, ShapeGlyph, Switch, cx } from './ui'
+import { Button, Eyebrow, Switch, cx } from './ui'
 
 interface Props {
   area: number
   error?: string
   mode: 'edit' | 'draw'
   onMode: (m: 'edit' | 'draw') => void
-  onPreset: (id: PresetId) => void
   frontage: Frontage[]
   edgeLen: number[]
   roadHints: Record<number, string>
@@ -50,18 +48,6 @@ export function Panel(p: Props) {
           <Button variant="outline" full active={p.mode === 'draw'} icon={<PenLine size={15} />} onClick={() => p.onMode(p.mode === 'draw' ? 'edit' : 'draw')}>
             {p.mode === 'draw' ? 'Click corners, then Enter' : 'Draw on the map'}
           </Button>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {PRESETS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => p.onPreset(s.id)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/4 px-2.5 py-1 text-[12px] font-medium text-ink/90 transition hover:border-mint-400/70 hover:bg-mint-400/10 hover:text-mint-400"
-              >
-                <ShapeGlyph id={s.id} />
-                {s.label}
-              </button>
-            ))}
-          </div>
           <p className="mt-2.5 text-[12px] leading-snug text-mute">Drag the white corner dots on the map to reshape the plot.</p>
           {p.outsideData && <Note>Part of this plot is outside our neighbourhood data.</Note>}
         </section>

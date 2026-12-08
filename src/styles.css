@@ -83,6 +83,12 @@ input[type='range'].slider::-moz-range-thumb { width: 12px; height: 12px; border
 /* guide character */
 .bo-eyes { transform-origin: 40px 49px; animation: bo-blink 4.2s infinite; }
 .bo-mouth { transform-origin: 40px 65px; transform: scaleY(0.55); }
-.bo-talk .bo-mouth { animation: bo-chat 0.26s ease-in-out 8 alternate; }
+.bo-talk .bo-mouth { animation: bo-chat 0.26s ease-in-out infinite alternate; }
+.bo-talk svg { animation: bo-bounce 0.52s ease-in-out infinite alternate; }
+.bo-halo { background: radial-gradient(circle, rgba(94, 234, 212, 0.85), rgba(94, 234, 212, 0.25) 55%, transparent 72%); animation: bo-pulse 0.9s ease-in-out infinite alternate; }
+.bo-timer { animation: bo-fill linear forwards; }
+@keyframes bo-bounce { to { transform: translateY(-4px); } }
+@keyframes bo-pulse { from { transform: scale(0.9); opacity: 0.6; } to { transform: scale(1.15); opacity: 1; } }
+@keyframes bo-fill { from { width: 0; } to { width: 100%; } }
 @keyframes bo-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 @keyframes bo-chat { from { transform: scaleY(0.3); } to { transform: scaleY(1.15); } }

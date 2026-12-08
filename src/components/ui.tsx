@@ -1,5 +1,4 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import type { PresetId } from '../lib/plotops'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
@@ -64,21 +63,5 @@ export function Stepper({ value, onMinus, onPlus }: { value: number; onMinus: ()
       <b className="min-w-5 text-center text-[15px] tabular-nums">{value}</b>
       <button className={b} aria-label="Add a floor" onClick={onPlus}>+</button>
     </span>
-  )
-}
-
-const GLYPH: Record<PresetId, string> = {
-  rect: '2,4 14,4 14,12 2,12',
-  trap: '4.5,4 11.5,4 14,12 2,12',
-  ell: '2,2 8,2 8,8 14,8 14,14 2,14',
-  tri: '8,2.5 14,13.5 2,13.5',
-  strip: '1,6.5 15,6.5 15,9.5 1,9.5',
-}
-
-export function ShapeGlyph({ id }: { id: PresetId }) {
-  return (
-    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden className="shrink-0">
-      <polygon points={GLYPH[id]} fill="currentColor" fillOpacity=".22" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    </svg>
   )
 }
